@@ -1,0 +1,255 @@
+import React, { useState } from 'react';
+import type { Player, PlayerStats } from '../types';
+import { 
+  Trophy, 
+  UserPlus, 
+  ArrowUpRight, 
+  ArrowDownLeft, 
+  Percent, 
+  Archive, 
+  AlertCircle 
+} from 'lucide-react';
+
+interface LeaderboardProps {
+  playerStats: PlayerStats[];
+  players: Player[];
+  onAddPlayer: (name: string) => boolean;
+  onArchivePlayer: (playerId: string) => boolean;
+}
+
+export const Leaderboard: React.FC<LeaderboardProps> = ({
+  playerStats,
+  players,
+  onAddPlayer,
+  onArchivePlayer,
+}) => {
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newPlayerName, setNewPlayerName] = useState('');
+  const [addError, setAddError] = useState<string | null>(null);
+
+  const handleAddSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newPlayerName.trim();
+    if (!name) {
+      setAddError('Player name cannot be empty.');
+      return;
+    }
+
+    const success = onAddPlayer(name);
+    if (!success) {
+      setAddError('A player with this name already exists.');
+      return;
+    }
+
+    setNewPlayerName('');
+    setAddError(null);
+    setShowAddModal(false);
+  };
+
+  return (
+    <div className="max-w-xl mx-auto px-4 py-4 pb-24 md:pb-8">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h1 className="text-xl font-extrabold text-white tracking-tight flex items-center gap-2">
+            <span>Standings &amp; Stats</span>
+          </h1>
+          <p className="text-xs text-slate-400">
+            Player performance and cumulative Gatorade balance
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setAddError(null);
+            setShowAddModal(true);
+          }}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gator-lime hover:bg-gator-lime-hover text-black font-extrabold text-xs shadow-lime-glow transition-all active:scale-95 min-h-[44px]"
+        >
+          <UserPlus className="w-4 h-4 stroke-[2.5]" />
+          <span>Add Player</span>
+        </button>
+      </div>
+
+      {/* Stats Cards / Table */}
+      <div className="space-y-3">
+        {playerStats.map((stat, idx) => {
+          const isPositive = stat.netBalance > 0;
+          const isNegative = stat.netBalance < 0;
+          const playerObj = players.find((p) => p.id === stat.playerId);
+          const canArchive = stat.toGive === 0 && stat.toReceive === 0 && stat.netBalance === 0;
+
+          return (
+            <div
+              key={stat.playerId}
+              className="bg-[#111f1a] border border-court-700 hover:border-court-600 rounded-2xl p-4 shadow-lg transition-all"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2.5">
+                  {/* Rank badge */}
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs ${
+                      idx === 0
+                        ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
+                        : idx === 1
+                        ? 'bg-slate-300/20 text-slate-200 border border-slate-300/40'
+                        : idx === 2
+                        ? 'bg-amber-700/20 text-amber-500 border border-amber-600/40'
+                        : 'bg-court-800 text-slate-400 border border-court-700'
+                    }`}
+                  >
+                    {idx === 0 ? '1' : idx === 1 ? '2' : idx === 2 ? '3' : `${idx + 1}`}
+                  </div>
+
+                  <div>
+                    <span className="font-extrabold text-white text-base">
+                      {stat.name}
+                    </span>
+                    {playerObj?.archived && (
+                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-court-800 text-slate-400">
+                        Archived
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Net Balance badge */}
+                <div
+                  className={`px-3 py-1 rounded-full text-xs font-black flex items-center gap-1 border ${
+                    isPositive
+                      ? 'bg-gator-lime/15 border-gator-lime/40 text-gator-lime'
+                      : isNegative
+                      ? 'bg-gator-orange/15 border-gator-orange/40 text-gator-orange'
+                      : 'bg-court-800 border-court-600 text-slate-400'
+                  }`}
+                >
+                  <span>
+                    {isPositive ? `+${stat.netBalance}` : `${stat.netBalance}`}
+                  </span>
+                  <span className="text-[10px] font-semibold">Gatorades</span>
+                </div>
+              </div>
+
+              {/* Stat breakdown metrics grid */}
+              <div className="grid grid-cols-4 gap-2 bg-[#0b1410] p-2.5 rounded-xl border border-court-750 text-center text-xs">
+                {/* To Receive */}
+                <div>
+                  <span className="text-[10px] text-slate-400 font-medium flex items-center justify-center gap-0.5">
+                    <ArrowDownLeft className="w-3 h-3 text-gator-lime" />
+                    To Recv
+                  </span>
+                  <span className="font-black text-sm text-gator-lime">
+                    {stat.toReceive}
+                  </span>
+                </div>
+
+                {/* To Give */}
+                <div>
+                  <span className="text-[10px] text-slate-400 font-medium flex items-center justify-center gap-0.5">
+                    <ArrowUpRight className="w-3 h-3 text-gator-orange" />
+                    To Give
+                  </span>
+                  <span className="font-black text-sm text-gator-orange">
+                    {stat.toGive}
+                  </span>
+                </div>
+
+                {/* Matches W - L */}
+                <div>
+                  <span className="text-[10px] text-slate-400 font-medium flex items-center justify-center gap-0.5">
+                    <Trophy className="w-3 h-3 text-amber-400" />
+                    W - L
+                  </span>
+                  <span className="font-black text-sm text-white">
+                    {stat.wins} - {stat.losses}
+                  </span>
+                </div>
+
+                {/* Win Rate */}
+                <div>
+                  <span className="text-[10px] text-slate-400 font-medium flex items-center justify-center gap-0.5">
+                    <Percent className="w-3 h-3 text-sky-400" />
+                    Win %
+                  </span>
+                  <span className="font-black text-sm text-sky-400">
+                    {stat.winRate}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Archive option if 0 debts and user wants to manage */}
+              {canArchive && !playerObj?.archived && players.length > 4 && (
+                <div className="mt-2.5 pt-2 border-t border-court-800 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => onArchivePlayer(stat.playerId)}
+                    className="text-[11px] text-slate-400 hover:text-red-400 flex items-center gap-1 transition-colors py-1 px-2 rounded-lg hover:bg-court-800"
+                    title="Archive player (zero pending debts)"
+                  >
+                    <Archive className="w-3.5 h-3.5" />
+                    <span>Archive Player</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Add Player Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[#111f1a] border border-court-600 rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
+            <h3 className="text-base font-extrabold text-white mb-1 flex items-center gap-2">
+              <UserPlus className="w-5 h-5 text-gator-lime" />
+              <span>Add New Player</span>
+            </h3>
+            <p className="text-xs text-slate-400 mb-4">
+              Enter the player's name to add them to the roster.
+            </p>
+
+            {addError && (
+              <div className="mb-3 p-2.5 rounded-lg bg-red-950/80 border border-red-500/50 text-red-200 text-xs font-medium flex items-center gap-1.5">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+                <span>{addError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleAddSubmit}>
+              <div className="mb-4">
+                <input
+                  type="text"
+                  autoFocus
+                  value={newPlayerName}
+                  onChange={(e) => {
+                    setNewPlayerName(e.target.value);
+                    setAddError(null);
+                  }}
+                  placeholder="e.g. Ramesh"
+                  className="w-full bg-[#0b1410] border border-court-600 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-gator-lime min-h-[44px]"
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="flex-1 py-2.5 px-3 rounded-xl border border-court-600 text-slate-300 font-semibold text-xs hover:bg-court-800 transition-colors min-h-[44px]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-gator-lime text-black font-extrabold text-xs shadow-lime-glow hover:bg-gator-lime-hover transition-all min-h-[44px]"
+                >
+                  Add to Roster
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

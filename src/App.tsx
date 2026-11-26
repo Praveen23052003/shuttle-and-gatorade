@@ -1,0 +1,402 @@
+import { useState, useEffect, useCallback } from 'react';
+import type { AppState, BetMode, DebtRecord, PairwiseDebt } from './types';
+import { 
+  loadAppState, 
+  saveAppState, 
+  clearSettledHistory as cleanSettledHistoryStorage,
+  clearAllData as resetStorage
+} from './utils/storage';
+import { 
+  calculateMatchDebts, 
+  computeNetPairwiseDebts, 
+  computePlayerStats 
+} from './utils/engine';
+import { Navbar, type TabType } from './components/Navbar';
+import { MatchSetup } from './components/MatchSetup';
+import { PairwiseLedger } from './components/PairwiseLedger';
+import { Leaderboard } from './components/Leaderboard';
+import { MatchHistory } from './components/MatchHistory';
+import { BackupManager } from './components/BackupManager';
+import { SettleModal } from './components/SettleModal';
+import { RosterManager } from './components/RosterManager';
+import { CustomBetModal } from './components/CustomBetModal';
+import { ToastContainer, type ToastMessage } from './components/Toast';
+
+export function App() {
+  const [state, setState] = useState<AppState>(() => {
+    const loaded = loadAppState();
+    if (!loaded.selectedSessionPlayerIds || loaded.selectedSessionPlayerIds.length === 0) {
+      loaded.selectedSessionPlayerIds = loaded.players.filter((p) => !p.archived).map((p) => p.id);
+    }
+    return loaded;
+  });
+
+  const [activeTab, setActiveTab] = useState<TabType>('match');
+  const [selectedDebtForSettle, setSelectedDebtForSettle] = useState<PairwiseDebt | null>(null);
+  const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
+  const [showCustomBetModal, setShowCustomBetModal] = useState<boolean>(false);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  // Keep localStorage synced whenever state changes
+  useEffect(() => {
+    saveAppState(state);
+  }, [state]);
+
+  // Toast helper
+  const addToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'info') => {
+    const id = `toast_${Date.now()}_${Math.random()}`;
+    setToasts((prev) => [...prev, { id, message, type }]);
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Compute live derived data
+  const netDebts = computeNetPairwiseDebts(state.players, state.matches, state.settlements);
+  const playerStats = computePlayerStats(state.players, state.matches, state.settlements);
+  const totalDebtsAmount = netDebts.reduce((sum, d) => sum + d.amount, 0);
+
+  // Active session player management
+  const sessionPlayerIds = state.selectedSessionPlayerIds || state.players.filter((p) => !p.archived).map((p) => p.id);
+
+  const handleToggleSessionPlayer = (playerId: string) => {
+    setState((prev) => {
+      const current = prev.selectedSessionPlayerIds || prev.players.map((p) => p.id);
+      const updated = current.includes(playerId)
+        ? current.filter((id) => id !== playerId)
+        : [...current, playerId];
+      return {
+        ...prev,
+        selectedSessionPlayerIds: updated,
+      };
+    });
+  };
+
+  const handleSelectAllSessionPlayers = () => {
+    setState((prev) => ({
+      ...prev,
+      selectedSessionPlayerIds: prev.players.filter((p) => !p.archived).map((p) => p.id),
+    }));
+    addToast('All active players checked in for session! 🏸', 'info');
+  };
+
+  const handleClearSessionPlayers = () => {
+    setState((prev) => ({
+      ...prev,
+      selectedSessionPlayerIds: [],
+    }));
+  };
+
+  // Actions
+  const handleRecordMatch = (params: {
+    teamA: { slot1PlayerId: string; slot2PlayerId: string };
+    teamB: { slot1PlayerId: string; slot2PlayerId: string };
+    winner: 'teamA' | 'teamB';
+    stake: number;
+    slot1Stake?: number;
+    slot2Stake?: number;
+    mode: BetMode;
+    scoreA?: number;
+    scoreB?: number;
+    notes?: string;
+    sideBets?: DebtRecord[];
+  }) => {
+    const matchId = `match_${Date.now()}`;
+    const debtsGenerated = calculateMatchDebts(
+      params.teamA,
+      params.teamB,
+      params.winner,
+      params.stake,
+      params.mode,
+      params.slot1Stake,
+      params.slot2Stake,
+      params.sideBets
+    );
+
+    const newMatch = {
+      id: matchId,
+      timestamp: Date.now(),
+      teamA: params.teamA,
+      teamB: params.teamB,
+      winner: params.winner,
+      stake: params.stake,
+      slot1Stake: params.slot1Stake,
+      slot2Stake: params.slot2Stake,
+      mode: params.mode,
+      scoreA: params.scoreA,
+      scoreB: params.scoreB,
+      notes: params.notes,
+      debtsGenerated,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      matches: [...prev.matches, newMatch],
+    }));
+
+    addToast('Match recorded & Gatorade bets generated! ⚡', 'success');
+  };
+
+  // Add individual / custom raised bet directly
+  const handleAddCustomBet = (
+    debtorId: string,
+    creditorId: string,
+    amount: number,
+    reason: string
+  ) => {
+    const playerMap = new Map(state.players.map((p) => [p.id, p.name]));
+    const debtorName = playerMap.get(debtorId) || 'Player';
+    const creditorName = playerMap.get(creditorId) || 'Player';
+
+    const matchId = `custom_bet_${Date.now()}`;
+    const syntheticMatch = {
+      id: matchId,
+      timestamp: Date.now(),
+      teamA: {
+        slot1PlayerId: creditorId,
+        slot2PlayerId: creditorId,
+      },
+      teamB: {
+        slot1PlayerId: debtorId,
+        slot2PlayerId: debtorId,
+      },
+      winner: 'teamA' as const,
+      stake: amount,
+      mode: 'strict_slots' as const,
+      notes: `Custom / Raised Bet: ${reason}`,
+      isManualAdjustment: true,
+      debtsGenerated: [
+        {
+          debtorId,
+          creditorId,
+          amount,
+          reason,
+        },
+      ],
+    };
+
+    setState((prev) => ({
+      ...prev,
+      matches: [...prev.matches, syntheticMatch],
+    }));
+
+    addToast(`Added: ${debtorName} owes ${creditorName} ${amount} 🍾 (${reason})`, 'success');
+  };
+
+  const handleUndoLastMatch = () => {
+    if (state.matches.length === 0) return;
+
+    setState((prev) => {
+      const updatedMatches = [...prev.matches];
+      updatedMatches.pop(); // Revert the last match
+      return {
+        ...prev,
+        matches: updatedMatches,
+      };
+    });
+
+    addToast('Last match cleanly undone and balances recalculated!', 'info');
+  };
+
+  const handleConfirmSettle = (
+    debtorId: string,
+    creditorId: string,
+    amount: number,
+    note?: string
+  ) => {
+    const newSettlement = {
+      id: `settle_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      timestamp: Date.now(),
+      debtorId,
+      creditorId,
+      amount,
+      note,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      settlements: [...prev.settlements, newSettlement],
+    }));
+
+    addToast(`Settled ${amount} Gatorade(s) successfully! 🍾`, 'success');
+  };
+
+  const handleQuickSettleOne = (debt: PairwiseDebt) => {
+    handleConfirmSettle(debt.debtorId, debt.creditorId, 1, 'Quick settle 1 bottle');
+  };
+
+  const handleAddPlayer = (name: string): boolean => {
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+
+    // Check duplicate case-insensitively
+    const exists = state.players.some(
+      (p) => p.name.trim().toLowerCase() === trimmed.toLowerCase()
+    );
+
+    if (exists) {
+      return false;
+    }
+
+    const newId = `p_${Date.now()}_${trimmed.toLowerCase().replace(/\s+/g, '_')}`;
+    const newPlayer = {
+      id: newId,
+      name: trimmed,
+      createdAt: Date.now(),
+      archived: false,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      players: [...prev.players, newPlayer],
+      selectedSessionPlayerIds: [...(prev.selectedSessionPlayerIds || []), newId],
+    }));
+
+    addToast(`Player "${trimmed}" added to roster & session! 🏸`, 'success');
+    return true;
+  };
+
+  const handleArchivePlayer = (playerId: string): boolean => {
+    const stat = playerStats.find((s) => s.playerId === playerId);
+    if (!stat || stat.toGive > 0 || stat.toReceive > 0 || stat.netBalance !== 0) {
+      addToast('Cannot archive a player with pending Gatorade debts!', 'error');
+      return false;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      players: prev.players.map((p) =>
+        p.id === playerId ? { ...p, archived: true } : p
+      ),
+      selectedSessionPlayerIds: (prev.selectedSessionPlayerIds || []).filter((id) => id !== playerId),
+    }));
+
+    addToast('Player archived from active roster.', 'info');
+    return true;
+  };
+
+  const handleUnarchivePlayer = (playerId: string) => {
+    setState((prev) => ({
+      ...prev,
+      players: prev.players.map((p) =>
+        p.id === playerId ? { ...p, archived: false } : p
+      ),
+      selectedSessionPlayerIds: [...(prev.selectedSessionPlayerIds || []), playerId],
+    }));
+    addToast('Player restored to active roster.', 'success');
+  };
+
+  const handleClearSettledHistory = () => {
+    const updated = cleanSettledHistoryStorage(state);
+    setState(updated);
+    addToast('Settled history cleared! Active debts preserved. 🧹', 'success');
+  };
+
+  const handleResetAllData = () => {
+    const fresh = resetStorage();
+    setState(fresh);
+    addToast('Clean season reset complete! All data wiped. 🔄', 'info');
+  };
+
+  const handleRestoreState = (restored: AppState) => {
+    setState(restored);
+    saveAppState(restored);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0b1410] text-slate-100 flex flex-col font-sans selection:bg-gator-lime selection:text-black">
+      {/* Toast Notifications */}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+
+      {/* Navigation Header & Mobile Bottom Bar */}
+      <Navbar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        pendingDebtsCount={netDebts.length}
+        totalDebtsAmount={totalDebtsAmount}
+      />
+
+      {/* Main Content Area */}
+      <main className="flex-1 w-full max-w-5xl mx-auto">
+        {activeTab === 'match' && (
+          <MatchSetup
+            players={state.players}
+            selectedSessionPlayerIds={sessionPlayerIds}
+            onToggleSessionPlayer={handleToggleSessionPlayer}
+            onSelectAllSessionPlayers={handleSelectAllSessionPlayers}
+            onClearSessionPlayers={handleClearSessionPlayers}
+            onRecordMatch={handleRecordMatch}
+            onOpenRoster={() => setShowRosterModal(true)}
+          />
+        )}
+
+        {activeTab === 'ledger' && (
+          <PairwiseLedger
+            debts={netDebts}
+            onOpenSettleModal={(debt) => setSelectedDebtForSettle(debt)}
+            onQuickSettleOne={handleQuickSettleOne}
+            onOpenCustomBetModal={() => setShowCustomBetModal(true)}
+          />
+        )}
+
+        {activeTab === 'board' && (
+          <Leaderboard
+            playerStats={playerStats}
+            players={state.players}
+            onAddPlayer={handleAddPlayer}
+            onArchivePlayer={handleArchivePlayer}
+          />
+        )}
+
+        {activeTab === 'history' && (
+          <MatchHistory
+            matches={state.matches}
+            players={state.players}
+            onUndoLastMatch={handleUndoLastMatch}
+          />
+        )}
+
+        {activeTab === 'backup' && (
+          <BackupManager
+            state={state}
+            onRestoreState={handleRestoreState}
+            onClearSettledHistory={handleClearSettledHistory}
+            onResetAllData={handleResetAllData}
+            onShowToast={addToast}
+          />
+        )}
+      </main>
+
+      {/* Settle Modal */}
+      <SettleModal
+        debt={selectedDebtForSettle}
+        onClose={() => setSelectedDebtForSettle(null)}
+        onConfirm={handleConfirmSettle}
+      />
+
+      {/* Custom Raised Bet Modal */}
+      {showCustomBetModal && (
+        <CustomBetModal
+          players={state.players}
+          onClose={() => setShowCustomBetModal(false)}
+          onAddCustomBet={handleAddCustomBet}
+        />
+      )}
+
+      {/* Roster Management Modal */}
+      {showRosterModal && (
+        <RosterManager
+          players={state.players}
+          playerStats={playerStats}
+          onClose={() => setShowRosterModal(false)}
+          onAddPlayer={handleAddPlayer}
+          onArchivePlayer={handleArchivePlayer}
+          onUnarchivePlayer={handleUnarchivePlayer}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

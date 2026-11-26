@@ -1,0 +1,95 @@
+export interface Player {
+  id: string;
+  name: string;
+  createdAt: number;
+  archived?: boolean;
+}
+
+export type BetMode = 'strict_slots' | 'pool';
+
+export interface DebtRecord {
+  debtorId: string;   // Player who owes
+  creditorId: string; // Player who receives
+  amount: number;     // Number of Gatorades
+  reason?: string;    // Optional reason (e.g., 'Slot 1 Bet', 'Slot 2 Raised Bet', 'Side Bet')
+}
+
+export interface Match {
+  id: string;
+  timestamp: number;
+  teamA: {
+    slot1PlayerId: string;
+    slot2PlayerId: string;
+  };
+  teamB: {
+    slot1PlayerId: string;
+    slot2PlayerId: string;
+  };
+  winner: 'teamA' | 'teamB';
+  stake: number; // General/Base Gatorades per slot
+  slot1Stake?: number; // Specific stake for Slot 1 matchup
+  slot2Stake?: number; // Specific stake for Slot 2 matchup
+  mode: BetMode;
+  scoreA?: number;
+  scoreB?: number;
+  notes?: string;
+  debtsGenerated: DebtRecord[];
+  isManualAdjustment?: boolean;
+}
+
+export interface Settlement {
+  id: string;
+  timestamp: number;
+  debtorId: string;   // Who paid
+  creditorId: string; // Who received
+  amount: number;     // Gatorades settled
+  note?: string;
+}
+
+export interface PairwiseDebt {
+  debtorId: string;
+  creditorId: string;
+  debtorName: string;
+  creditorName: string;
+  amount: number; // Net amount owed
+}
+
+export interface PlayerStats {
+  playerId: string;
+  name: string;
+  matchesPlayed: number;
+  wins: number;
+  losses: number;
+  winRate: number; // Percentage 0-100
+  toGive: number;     // Total net Gatorades this player owes
+  toReceive: number;  // Total net Gatorades owed to this player
+  netBalance: number; // toReceive - toGive (positive = up Gatorades, negative = in debt)
+}
+
+export interface ShuffledTeamsDistribution {
+  teamA: [string, string];
+  teamB: [string, string];
+  teamC?: [string, string];
+  teamD?: [string, string]; // if 8 players (2 players)
+  singlePlayerD?: string;   // if 5 or 7 players (the odd/bench player)
+  totalPresent: number;
+}
+
+export interface SevenPlayerRotation {
+  activePlayerIds: string[];
+  teamA: [string, string];
+  teamB: [string, string];
+  teamC: [string, string];
+  oddPlayerId: string; // The 7th player waiting
+  match1Winner?: 'teamA' | 'teamB';
+  selectedLoserId?: string; // Player from losing team selected to pair with oddPlayerId
+  teamD?: [string, string]; // [selectedLoserId, oddPlayerId]
+}
+
+export interface AppState {
+  version: number;
+  players: Player[];
+  matches: Match[];
+  settlements: Settlement[];
+  selectedSessionPlayerIds?: string[];
+}

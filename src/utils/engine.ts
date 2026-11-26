@@ -1,0 +1,508 @@
+import type { AppState, DebtRecord, Match, PairwiseDebt, Player, PlayerStats, Settlement, SevenPlayerRotation } from '../types';
+
+export const INITIAL_PLAYER_NAMES = [
+  'Praveen',
+  'Manish',
+  'Indarjeeth',
+  'Rinku',
+  'Guddu',
+  'Vikas',
+  'Chintu',
+  'Manju',
+];
+
+export const STORAGE_KEY = 'shuttle_gatorade_v1';
+
+export function createInitialState(): AppState {
+  const timestamp = Date.now();
+  const players: Player[] = INITIAL_PLAYER_NAMES.map((name, index) => ({
+    id: `p_${index + 1}_${name.toLowerCase()}`,
+    name,
+    createdAt: timestamp + index,
+    archived: false,
+  }));
+
+  return {
+    version: 1,
+    players,
+    matches: [],
+    settlements: [],
+    selectedSessionPlayerIds: players.map((p) => p.id),
+  };
+}
+
+/**
+ * Calculates debts generated for a match, supporting individual stakes per slot & extra side bets
+ */
+export function calculateMatchDebts(
+  teamA: { slot1PlayerId: string; slot2PlayerId: string },
+  teamB: { slot1PlayerId: string; slot2PlayerId: string },
+  winner: 'teamA' | 'teamB',
+  stake: number,
+  mode: 'strict_slots' | 'pool' = 'strict_slots',
+  slot1Stake?: number,
+  slot2Stake?: number,
+  sideBets?: DebtRecord[]
+): DebtRecord[] {
+  const debts: DebtRecord[] = [];
+  const s1 = typeof slot1Stake === 'number' && slot1Stake > 0 ? slot1Stake : stake;
+  const s2 = typeof slot2Stake === 'number' && slot2Stake > 0 ? slot2Stake : stake;
+
+  if (winner === 'teamA') {
+    // Team B lost, owes Team A
+    if (mode === 'strict_slots') {
+      debts.push({
+        debtorId: teamB.slot1PlayerId,
+        creditorId: teamA.slot1PlayerId,
+        amount: s1,
+        reason: 'Slot 1 Matchup Bet',
+      });
+      debts.push({
+        debtorId: teamB.slot2PlayerId,
+        creditorId: teamA.slot2PlayerId,
+        amount: s2,
+        reason: 'Slot 2 Matchup Bet',
+      });
+    } else {
+      // Pool mode: Losers owe stake each to winning team slots
+      debts.push({
+        debtorId: teamB.slot1PlayerId,
+        creditorId: teamA.slot1PlayerId,
+        amount: s1,
+        reason: 'Pool Mode Bet (S1)',
+      });
+      debts.push({
+        debtorId: teamB.slot2PlayerId,
+        creditorId: teamA.slot2PlayerId,
+        amount: s2,
+        reason: 'Pool Mode Bet (S2)',
+      });
+    }
+  } else {
+    // Team B won, Team A lost, owes Team B
+    if (mode === 'strict_slots') {
+      debts.push({
+        debtorId: teamA.slot1PlayerId,
+        creditorId: teamB.slot1PlayerId,
+        amount: s1,
+        reason: 'Slot 1 Matchup Bet',
+      });
+      debts.push({
+        debtorId: teamA.slot2PlayerId,
+        creditorId: teamB.slot2PlayerId,
+        amount: s2,
+        reason: 'Slot 2 Matchup Bet',
+      });
+    } else {
+      // Pool mode
+      debts.push({
+        debtorId: teamA.slot1PlayerId,
+        creditorId: teamB.slot1PlayerId,
+        amount: s1,
+        reason: 'Pool Mode Bet (S1)',
+      });
+      debts.push({
+        debtorId: teamA.slot2PlayerId,
+        creditorId: teamB.slot2PlayerId,
+        amount: s2,
+        reason: 'Pool Mode Bet (S2)',
+      });
+    }
+  }
+
+  // Append any extra side bets if provided
+  if (sideBets && sideBets.length > 0) {
+    for (const sb of sideBets) {
+      if (sb.amount > 0 && sb.debtorId !== sb.creditorId) {
+        debts.push({
+          debtorId: sb.debtorId,
+          creditorId: sb.creditorId,
+          amount: sb.amount,
+          reason: sb.reason || 'Additional Custom Bet',
+        });
+      }
+    }
+  }
+
+  return debts;
+}
+
+/**
+ * 7-Player Rotation System Engine:
+ * When 7 players are playing, forms:
+ * - Team A (2 players)
+ * - Team B (2 players)
+ * - Team C (2 players)
+ * - Odd Player (1 player waiting)
+ * Match 1: Team A vs Team B.
+ * Match 2: Team C vs Team D (Odd Player + 1 chosen player from the losing team).
+ */
+export function generateSevenPlayerRotation(playerIds: string[]): SevenPlayerRotation | null {
+  if (playerIds.length < 7) return null;
+  // Randomly shuffle the 7 players
+  const shuffled = [...playerIds].sort(() => Math.random() - 0.5);
+  return {
+    activePlayerIds: shuffled.slice(0, 7),
+    teamA: [shuffled[0], shuffled[1]],
+    teamB: [shuffled[2], shuffled[3]],
+    teamC: [shuffled[4], shuffled[5]],
+    oddPlayerId: shuffled[6],
+  };
+}
+
+export function formSevenPlayerTeamD(
+  rotation: SevenPlayerRotation,
+  winner: 'teamA' | 'teamB',
+  chosenLoserId: string
+): SevenPlayerRotation {
+  return {
+    ...rotation,
+    match1Winner: winner,
+    selectedLoserId: chosenLoserId,
+    teamD: [chosenLoserId, rotation.oddPlayerId],
+  };
+}
+
+/**
+ * Computes all net pairwise debts between players across all matches and settlements.
+ * Reciprocal debts between any two players are automatically netted out.
+ */
+export function computeNetPairwiseDebts(
+  players: Player[],
+  matches: Match[],
+  settlements: Settlement[]
+): PairwiseDebt[] {
+  const playerMap = new Map<string, string>();
+  players.forEach((p) => playerMap.set(p.id, p.name));
+
+  // Key format: `${debtorId}->${creditorId}`
+  const grossLedger = new Map<string, number>();
+
+  // 1. Add debts from matches
+  for (const match of matches) {
+    for (const debt of match.debtsGenerated) {
+      if (debt.amount <= 0 || debt.debtorId === debt.creditorId) continue;
+      const key = `${debt.debtorId}->${debt.creditorId}`;
+      grossLedger.set(key, (grossLedger.get(key) || 0) + debt.amount);
+    }
+  }
+
+  // 2. Subtract settlements
+  for (const settlement of settlements) {
+    if (settlement.amount <= 0 || settlement.debtorId === settlement.creditorId) continue;
+    const key = `${settlement.debtorId}->${settlement.creditorId}`;
+    grossLedger.set(key, (grossLedger.get(key) || 0) - settlement.amount);
+  }
+
+  // 3. Pairwise Netting
+  // Identify all unique player pairs
+  const playerIds = Array.from(new Set([
+    ...players.map((p) => p.id),
+    ...matches.flatMap((m) => [
+      m.teamA.slot1PlayerId,
+      m.teamA.slot2PlayerId,
+      m.teamB.slot1PlayerId,
+      m.teamB.slot2PlayerId,
+    ]),
+  ]));
+
+  const netDebts: PairwiseDebt[] = [];
+  const processedPairs = new Set<string>();
+
+  for (let i = 0; i < playerIds.length; i++) {
+    for (let j = i + 1; j < playerIds.length; j++) {
+      const p1 = playerIds[i];
+      const p2 = playerIds[j];
+      const pairKey = [p1, p2].sort().join(':');
+
+      if (processedPairs.has(pairKey)) continue;
+      processedPairs.add(pairKey);
+
+      const p1OwesP2 = grossLedger.get(`${p1}->${p2}`) || 0;
+      const p2OwesP1 = grossLedger.get(`${p2}->${p1}`) || 0;
+
+      const net = p1OwesP2 - p2OwesP1;
+
+      if (net > 0) {
+        netDebts.push({
+          debtorId: p1,
+          creditorId: p2,
+          debtorName: playerMap.get(p1) || p1,
+          creditorName: playerMap.get(p2) || p2,
+          amount: net,
+        });
+      } else if (net < 0) {
+        netDebts.push({
+          debtorId: p2,
+          creditorId: p1,
+          debtorName: playerMap.get(p2) || p2,
+          creditorName: playerMap.get(p1) || p1,
+          amount: Math.abs(net),
+        });
+      }
+    }
+  }
+
+  // Sort by highest debt first
+  return netDebts.sort((a, b) => b.amount - a.amount || a.debtorName.localeCompare(b.debtorName));
+}
+
+/**
+ * Computes individual player statistics: To Give, To Receive, Net, Matches, Wins, Win %
+ */
+export function computePlayerStats(
+  players: Player[],
+  matches: Match[],
+  settlements: Settlement[]
+): PlayerStats[] {
+  const netDebts = computeNetPairwiseDebts(players, matches, settlements);
+
+  // Initialize stats for each player
+  const statsMap = new Map<string, PlayerStats>();
+
+  for (const player of players) {
+    statsMap.set(player.id, {
+      playerId: player.id,
+      name: player.name,
+      matchesPlayed: 0,
+      wins: 0,
+      losses: 0,
+      winRate: 0,
+      toGive: 0,
+      toReceive: 0,
+      netBalance: 0,
+    });
+  }
+
+  // Calculate matches and win counts
+  for (const match of matches) {
+    const teamAPlayers = [match.teamA.slot1PlayerId, match.teamA.slot2PlayerId];
+    const teamBPlayers = [match.teamB.slot1PlayerId, match.teamB.slot2PlayerId];
+
+    for (const pid of teamAPlayers) {
+      const stat = statsMap.get(pid);
+      if (stat) {
+        stat.matchesPlayed += 1;
+        if (match.winner === 'teamA') stat.wins += 1;
+        else stat.losses += 1;
+      }
+    }
+
+    for (const pid of teamBPlayers) {
+      const stat = statsMap.get(pid);
+      if (stat) {
+        stat.matchesPlayed += 1;
+        if (match.winner === 'teamB') stat.wins += 1;
+        else stat.losses += 1;
+      }
+    }
+  }
+
+  // Calculate To Give and To Receive from net debts
+  for (const debt of netDebts) {
+    const debtorStat = statsMap.get(debt.debtorId);
+    if (debtorStat) {
+      debtorStat.toGive += debt.amount;
+    }
+    const creditorStat = statsMap.get(debt.creditorId);
+    if (creditorStat) {
+      creditorStat.toReceive += debt.amount;
+    }
+  }
+
+  // Compute Net Balance and Win Rate
+  for (const stat of statsMap.values()) {
+    stat.netBalance = stat.toReceive - stat.toGive;
+    stat.winRate = stat.matchesPlayed > 0
+      ? Math.round((stat.wins / stat.matchesPlayed) * 100)
+      : 0;
+  }
+
+  // Sort by net balance desc, then win rate desc
+  return Array.from(statsMap.values()).sort((a, b) => {
+    if (b.netBalance !== a.netBalance) return b.netBalance - a.netBalance;
+    if (b.winRate !== a.winRate) return b.winRate - a.winRate;
+    return b.wins - a.wins;
+  });
+}
+
+/**
+ * Generate human-readable Notepad format (.txt) with embedded JSON restore block
+ */
+export function generateNotepadBackup(state: AppState): string {
+  const { players, matches, settlements } = state;
+  const netDebts = computeNetPairwiseDebts(players, matches, settlements);
+  const playerStats = computePlayerStats(players, matches, settlements);
+  const dateStr = new Date().toLocaleString();
+
+  let text = `======================================================================\n`;
+  text += `             SHUTTLE & GATORADE — MATCH & BET BACKUP                  \n`;
+  text += `======================================================================\n`;
+  text += `Generated: ${dateStr}\n`;
+  text += `Total Players: ${players.length} | Matches Played: ${matches.length} | Settlements: ${settlements.length}\n`;
+  text += `----------------------------------------------------------------------\n\n`;
+
+  text += `[1] ACTIVE GATORADE DEBTS (NET SIMPLIFIED)\n`;
+  text += `----------------------------------------------------------------------\n`;
+  if (netDebts.length === 0) {
+    text += `  All balances settled! No pending Gatorades owed. Cheers! 🏸✨\n`;
+  } else {
+    netDebts.forEach((debt, idx) => {
+      text += `  ${idx + 1}. ${debt.debtorName} owes ${debt.creditorName}: ${debt.amount} Gatorade${debt.amount > 1 ? 's' : ''}\n`;
+    });
+  }
+  text += `\n`;
+
+  text += `[2] PLAYER STANDINGS & LEADERBOARD\n`;
+  text += `----------------------------------------------------------------------\n`;
+  text += `  Rank  Player         Net Balance  To Give  To Recv  Matches  Wins  Win%\n`;
+  text += `  ----  -------------  -----------  -------  -------  -------  ----  ----\n`;
+  playerStats.forEach((p, idx) => {
+    const rank = String(idx + 1).padEnd(4);
+    const name = p.name.padEnd(13);
+    const net = (p.netBalance > 0 ? `+${p.netBalance}` : `${p.netBalance}`).padEnd(11);
+    const give = String(p.toGive).padEnd(7);
+    const recv = String(p.toReceive).padEnd(7);
+    const matchesCount = String(p.matchesPlayed).padEnd(7);
+    const wins = String(p.wins).padEnd(4);
+    const winRate = `${p.winRate}%`;
+    text += `  ${rank}  ${name}  ${net}  ${give}  ${recv}  ${matchesCount}  ${wins}  ${winRate}\n`;
+  });
+  text += `\n`;
+
+  text += `[3] RECENT MATCHES LOG (LATEST FIRST)\n`;
+  text += `----------------------------------------------------------------------\n`;
+  if (matches.length === 0) {
+    text += `  No matches logged yet.\n`;
+  } else {
+    const playerMap = new Map(players.map((p) => [p.id, p.name]));
+    const reversed = [...matches].reverse();
+    reversed.forEach((m, idx) => {
+      const mDate = new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const a1 = playerMap.get(m.teamA.slot1PlayerId) || 'P1';
+      const a2 = playerMap.get(m.teamA.slot2PlayerId) || 'P2';
+      const b1 = playerMap.get(m.teamB.slot1PlayerId) || 'P3';
+      const b2 = playerMap.get(m.teamB.slot2PlayerId) || 'P4';
+      const score = m.scoreA !== undefined && m.scoreB !== undefined ? ` [${m.scoreA} - ${m.scoreB}]` : '';
+      const winnerStr = m.winner === 'teamA' ? `Team A (${a1} & ${a2}) Won` : `Team B (${b1} & ${b2}) Won`;
+      text += `  #${matches.length - idx} [${mDate}] ${a1} & ${a2} VS ${b1} & ${b2}${score}\n`;
+      text += `     Result: ${winnerStr} | Stake: ${m.stake} Gatorade(s) | Mode: ${m.mode}\n`;
+      if (m.notes) text += `     Notes: ${m.notes}\n`;
+    });
+  }
+  text += `\n`;
+
+  if (settlements.length > 0) {
+    text += `[4] SETTLEMENTS LOG\n`;
+    text += `----------------------------------------------------------------------\n`;
+    const playerMap = new Map(players.map((p) => [p.id, p.name]));
+    settlements.forEach((s, idx) => {
+      const sDate = new Date(s.timestamp).toLocaleDateString() + ' ' + new Date(s.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const debtor = playerMap.get(s.debtorId) || s.debtorId;
+      const creditor = playerMap.get(s.creditorId) || s.creditorId;
+      text += `  ${idx + 1}. [${sDate}] ${debtor} paid ${s.amount} Gatorade(s) to ${creditor}\n`;
+    });
+    text += `\n`;
+  }
+
+  text += `\n`;
+  text += `----------------------------------------------------------------------\n`;
+  text += `### SHUTTLE_AND_GATORADE_BACKUP_DATA_DO_NOT_MODIFY_BELOW ###\n`;
+  text += JSON.stringify(state, null, 2);
+  text += `\n### END_OF_BACKUP_DATA ###\n`;
+
+  return text;
+}
+
+/**
+ * Format message for WhatsApp sharing
+ */
+export function formatWhatsAppSummary(state: AppState): string {
+  const { players, matches, settlements } = state;
+  const netDebts = computeNetPairwiseDebts(players, matches, settlements);
+  const playerStats = computePlayerStats(players, matches, settlements);
+  const dateStr = new Date().toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+
+  let msg = `🏸 *SHUTTLE & GATORADE LEDGER* 🏸\n`;
+  msg += `📅 *Date:* ${dateStr}\n`;
+  msg += `🎮 *Matches:* ${matches.length} | 👥 *Players:* ${players.length}\n\n`;
+
+  msg += `⚡ *PENDING GATORADE DEBTS:*\n`;
+  if (netDebts.length === 0) {
+    msg += `✨ All balances are settled! Nobody owes any Gatorade! 🎉\n\n`;
+  } else {
+    netDebts.forEach((debt) => {
+      const bottleEmoji = '🍾'.repeat(Math.min(debt.amount, 5));
+      msg += `• *${debt.debtorName}* owes *${debt.creditorName}*: ${debt.amount} Gatorade${debt.amount > 1 ? 's' : ''} ${bottleEmoji}\n`;
+    });
+    msg += `\n`;
+  }
+
+  msg += `🏆 *PLAYER STANDINGS:*\n`;
+  playerStats.forEach((p, idx) => {
+    const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '▫️';
+    const netSign = p.netBalance > 0 ? `+${p.netBalance}` : `${p.netBalance}`;
+    msg += `${medal} *${p.name}*: Net ${netSign} | ${p.wins}W - ${p.losses}L (${p.winRate}%)\n`;
+  });
+
+  msg += `\n_Generated by Shuttle & Gatorade Tracker_`;
+  return msg;
+}
+
+/**
+ * Validate imported AppState schema
+ */
+export function validateStateSchema(data: unknown): data is AppState {
+  if (!data || typeof data !== 'object') return false;
+  const candidate = data as Partial<AppState>;
+
+  if (!Array.isArray(candidate.players)) return false;
+  if (!Array.isArray(candidate.matches)) return false;
+  if (!Array.isArray(candidate.settlements)) return false;
+
+  for (const p of candidate.players) {
+    if (!p.id || typeof p.name !== 'string') return false;
+  }
+
+  return true;
+}
+
+/**
+ * Parse uploaded backup file (.txt or .json)
+ */
+export function parseBackupFileContent(rawText: string): AppState {
+  // First attempt: direct JSON
+  try {
+    const directParsed = JSON.parse(rawText.trim());
+    if (validateStateSchema(directParsed)) {
+      return directParsed;
+    }
+  } catch {
+    // Not raw JSON, try extract embedded JSON block
+  }
+
+  // Look for embedded block
+  const startMarker = '### SHUTTLE_AND_GATORADE_BACKUP_DATA_DO_NOT_MODIFY_BELOW ###';
+  const endMarker = '### END_OF_BACKUP_DATA ###';
+
+  const startIndex = rawText.indexOf(startMarker);
+  const endIndex = rawText.indexOf(endMarker);
+
+  if (startIndex !== -1 && endIndex !== -1 && endIndex > startIndex) {
+    const jsonStr = rawText.substring(startIndex + startMarker.length, endIndex).trim();
+    try {
+      const parsed = JSON.parse(jsonStr);
+      if (validateStateSchema(parsed)) {
+        return parsed;
+      }
+    } catch (e) {
+      throw new Error('Found backup data block, but JSON parsing failed: ' + (e as Error).message);
+    }
+  }
+
+  throw new Error('Invalid backup file format. Expected valid JSON or Shuttle & Gatorade Notepad .txt file.');
+}
