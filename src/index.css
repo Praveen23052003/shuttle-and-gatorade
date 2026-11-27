@@ -42,3 +42,59 @@ body {
 button, select, input, a {
   touch-action: manipulation;
 }
+
+/* Opening Splash Screen & Logo Animations */
+@keyframes logoEntrance {
+  0% {
+    opacity: 0;
+    transform: scale(0.65) translateY(24px) rotate(-3deg);
+    filter: drop-shadow(0 0 0px rgba(251, 146, 60, 0));
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06) translateY(-4px) rotate(1deg);
+    filter: drop-shadow(0 0 35px rgba(251, 146, 60, 0.7)) drop-shadow(0 0 50px rgba(163, 230, 53, 0.5));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0) rotate(0deg);
+    filter: drop-shadow(0 0 25px rgba(251, 146, 60, 0.5)) drop-shadow(0 0 35px rgba(163, 230, 53, 0.4));
+  }
+}
+
+@keyframes energyRings {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes lightningStreak {
+  0% {
+    transform: translateX(-100%) skewX(-20deg);
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(200%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.animate-logo-entrance {
+  animation: logoEntrance 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-energy-ring {
+  animation: energyRings 1.4s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+.animate-lightning-streak {
+  animation: lightningStreak 1.1s ease-in-out infinite;
+}

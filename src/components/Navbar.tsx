@@ -60,13 +60,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Logo & Brand */}
           <div 
             onClick={() => setActiveTab('match')}
-            className="flex items-center gap-2.5 cursor-pointer group"
+            className="flex items-center gap-2.5 cursor-pointer group select-none"
           >
-            <div className="w-10 h-10 rounded-xl overflow-hidden bg-white/95 border border-white/20 flex items-center justify-center p-0.5 shadow-md group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 rounded-xl overflow-hidden bg-black border border-court-600/60 flex items-center justify-center p-0.5 shadow-md group-hover:scale-105 group-active:scale-95 group-hover:border-orange-500/50 group-hover:shadow-[0_0_15px_rgba(251,146,60,0.4)] transition-all">
               <img 
                 src="/favicon.png" 
                 alt="Shuttle & Gatorade Logo" 
-                className="w-full h-full object-contain rounded-lg" 
+                className="w-full h-full object-contain rounded-lg filter group-hover:brightness-110 transition-all" 
               />
             </div>
             <div>

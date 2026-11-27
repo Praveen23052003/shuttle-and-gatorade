@@ -21,6 +21,7 @@ import { SettleModal } from './components/SettleModal';
 import { RosterManager } from './components/RosterManager';
 import { CustomBetModal } from './components/CustomBetModal';
 import { ToastContainer, type ToastMessage } from './components/Toast';
+import { SplashScreen } from './components/SplashScreen';
 
 export function App() {
   const [state, setState] = useState<AppState>(() => {
@@ -306,6 +307,9 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#0b1410] text-slate-100 flex flex-col font-sans selection:bg-gator-lime selection:text-black">
+      {/* Animated Opening Splash Screen */}
+      <SplashScreen />
+
       {/* Toast Notifications */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
