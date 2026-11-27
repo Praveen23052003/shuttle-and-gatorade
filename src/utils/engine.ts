@@ -98,7 +98,6 @@ export function createInitialState(): AppState {
     matches: [],
     settlements: [],
     selectedSessionPlayerIds: players.map((p) => p.id),
-    tournaments: [],
   };
 }
 
@@ -265,7 +264,6 @@ export function createTournamentSeries(
       id: seriesId,
       seriesNumber,
       totalPlayers: 4,
-      createdAt: Date.now(),
       format: '4_players_final',
       teamsDistributed: { teamA, teamB },
       currentMatchIndex: 1,
@@ -292,7 +290,6 @@ export function createTournamentSeries(
       id: seriesId,
       seriesNumber,
       totalPlayers: 6,
-      createdAt: Date.now(),
       format: '6_players_semi_final',
       teamsDistributed: { teamA, teamB, teamC },
       currentMatchIndex: 1,
@@ -328,7 +325,6 @@ export function createTournamentSeries(
       id: seriesId,
       seriesNumber,
       totalPlayers: 7,
-      createdAt: Date.now(),
       format: '7_players_odd_series',
       teamsDistributed: { teamA, teamB, teamC, singlePlayerD },
       currentMatchIndex: 1,
@@ -372,7 +368,6 @@ export function createTournamentSeries(
       id: seriesId,
       seriesNumber,
       totalPlayers: 8,
-      createdAt: Date.now(),
       format: '8_players_bracket',
       teamsDistributed: { teamA, teamB, teamC, teamD },
       currentMatchIndex: 1,
@@ -414,7 +409,6 @@ export function createTournamentSeries(
     id: seriesId,
     seriesNumber,
     totalPlayers: 5,
-    createdAt: Date.now(),
     format: '5_players_series',
     teamsDistributed: { teamA, teamB, singlePlayerD },
     currentMatchIndex: 1,
@@ -490,7 +484,6 @@ export function advanceTournamentSeries(
       matches: updatedMatches,
       championTeam: getWinnerPlayers(m1),
       isCompleted: true,
-      completedAt: Date.now(),
       currentMatchIndex: 1,
     };
   }
@@ -515,7 +508,6 @@ export function advanceTournamentSeries(
         matches: updatedMatches,
         championTeam: getWinnerPlayers(m2),
         isCompleted: true,
-        completedAt: Date.now(),
       };
     }
   }
@@ -568,7 +560,6 @@ export function advanceTournamentSeries(
         matches: updatedMatches,
         championTeam: getWinnerPlayers(m3),
         isCompleted: true,
-        completedAt: Date.now(),
       };
     }
   }
@@ -605,7 +596,6 @@ export function advanceTournamentSeries(
         matches: updatedMatches,
         championTeam: getWinnerPlayers(m3),
         isCompleted: true,
-        completedAt: Date.now(),
       };
     }
   }
@@ -634,7 +624,6 @@ export function advanceTournamentSeries(
       matches: updatedMatches,
       championTeam: getWinnerPlayers(m2),
       isCompleted: true,
-      completedAt: Date.now(),
     };
   }
 }

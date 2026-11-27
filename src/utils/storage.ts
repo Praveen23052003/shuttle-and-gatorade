@@ -17,10 +17,6 @@ export function loadAppState(): AppState {
 
     const parsed = JSON.parse(raw);
     if (validateStateSchema(parsed)) {
-      // Ensure tournaments array exists
-      if (!parsed.tournaments) {
-        parsed.tournaments = [];
-      }
       // Ensure Manju exists in players list
       const hasManju = parsed.players.some((p: { name: string }) => p.name.toLowerCase() === 'manju');
       if (!hasManju) {
@@ -139,7 +135,6 @@ export function clearSettledHistory(state: AppState): AppState {
     players: state.players,
     matches: baselineMatches,
     settlements: [],
-    tournaments: state.tournaments || [],
   };
 
   saveAppState(newState);

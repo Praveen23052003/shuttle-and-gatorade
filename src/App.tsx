@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import type { AppState, BetMode, DebtRecord, PairwiseDebt, TournamentSeries } from './types';
+import type { AppState, BetMode, DebtRecord, PairwiseDebt } from './types';
 import { 
   loadAppState, 
   saveAppState, 
@@ -101,9 +101,6 @@ export function App() {
     scoreB?: number;
     notes?: string;
     sideBets?: DebtRecord[];
-    tournamentId?: string;
-    tournamentSeriesNumber?: number;
-    tournamentStageName?: string;
   }) => {
     const matchId = `match_${Date.now()}`;
     const debtsGenerated = calculateMatchDebts(
@@ -120,9 +117,6 @@ export function App() {
     const newMatch = {
       id: matchId,
       timestamp: Date.now(),
-      tournamentId: params.tournamentId,
-      tournamentSeriesNumber: params.tournamentSeriesNumber,
-      tournamentStageName: params.tournamentStageName,
       teamA: params.teamA,
       teamB: params.teamB,
       winner: params.winner,
@@ -142,25 +136,6 @@ export function App() {
     }));
 
     addToast('Match recorded & Gatorade bets generated! ⚡', 'success');
-  };
-
-  const handleSaveTournament = (series: TournamentSeries) => {
-    setState((prev) => {
-      const existingTournaments = prev.tournaments || [];
-      const index = existingTournaments.findIndex((t) => t.id === series.id);
-      let updatedTournaments: TournamentSeries[];
-      if (index >= 0) {
-        updatedTournaments = [...existingTournaments];
-        updatedTournaments[index] = series;
-      } else {
-        updatedTournaments = [...existingTournaments, series];
-      }
-      return {
-        ...prev,
-        tournaments: updatedTournaments,
-        activeTournamentSeries: series,
-      };
-    });
   };
 
   // Add individual / custom raised bet directly
@@ -352,7 +327,6 @@ export function App() {
             onSelectAllSessionPlayers={handleSelectAllSessionPlayers}
             onClearSessionPlayers={handleClearSessionPlayers}
             onRecordMatch={handleRecordMatch}
-            onSaveTournament={handleSaveTournament}
             onOpenRoster={() => setShowRosterModal(true)}
           />
         )}
@@ -385,7 +359,6 @@ export function App() {
           <MatchHistory
             matches={state.matches}
             players={state.players}
-            tournaments={state.tournaments || []}
             onUndoLastMatch={handleUndoLastMatch}
           />
         )}
