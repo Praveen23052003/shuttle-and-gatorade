@@ -11,7 +11,8 @@ import {
   Users,
   Check,
   RotateCw,
-  Crown
+  Crown,
+  Shuffle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { createTournamentSeries, advanceTournamentSeries } from '../utils/engine';
@@ -65,6 +66,16 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
   const [seriesNumber, setSeriesNumber] = useState<number>(1);
   const [series, setSeries] = useState<TournamentSeries | null>(null);
 
+  // Mode: Random Shuffled vs Custom Selected Teams
+  const [teamMode, setTeamMode] = useState<'random' | 'custom'>('random');
+
+  // Custom team slot state
+  const [customTeamA, setCustomTeamA] = useState<[string, string]>(['', '']);
+  const [customTeamB, setCustomTeamB] = useState<[string, string]>(['', '']);
+  const [customTeamC, setCustomTeamC] = useState<[string, string]>(['', '']);
+  const [customTeamD, setCustomTeamD] = useState<[string, string]>(['', '']);
+  const [customOddD, setCustomOddD] = useState<string>('');
+
   // Currently focused match in the series (1, 2, or 3)
   const [focusedMatchIndex, setFocusedMatchIndex] = useState<number>(1);
 
@@ -98,6 +109,12 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
   // For 7-player odd rule: chosen loser from Match 1 to pair with odd player in Match 2
   const [chosenLoserId, setChosenLoserId] = useState<string>('');
 
+  // Active player pool for session
+  const availablePool = useMemo(
+    () => (sessionPlayers.length >= 4 ? sessionPlayers : activePlayers),
+    [sessionPlayers, activePlayers]
+  );
+
   // Initialize or re-shuffle Tournament Series
   const startNewSeries = useCallback((customPool?: Player[]) => {
     const pool = customPool || (sessionPlayers.length >= 4 ? sessionPlayers : activePlayers);
@@ -110,6 +127,13 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
     if (newSeries) {
       setSeries(newSeries);
       setFocusedMatchIndex(1);
+
+      // Sync custom team slots from newly generated series
+      if (newSeries.teamsDistributed.teamA) setCustomTeamA(newSeries.teamsDistributed.teamA);
+      if (newSeries.teamsDistributed.teamB) setCustomTeamB(newSeries.teamsDistributed.teamB);
+      if (newSeries.teamsDistributed.teamC) setCustomTeamC(newSeries.teamsDistributed.teamC);
+      if (newSeries.teamsDistributed.teamD) setCustomTeamD(newSeries.teamsDistributed.teamD);
+      if (newSeries.teamsDistributed.singlePlayerD) setCustomOddD(newSeries.teamsDistributed.singlePlayerD);
 
       // Load Match 1 into court slots
       const m1 = newSeries.matches[0];
@@ -126,6 +150,127 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
       setValidationError(null);
     }
   }, [sessionPlayers, activePlayers, seriesNumber]);
+
+  // Update a team slot manually in Custom Teams mode
+  const handleUpdateCustomSlot = (
+    teamKey: 'teamA' | 'teamB' | 'teamC' | 'teamD' | 'oddD',
+    slotIndex: 0 | 1,
+    newPlayerId: string
+  ) => {
+    let nextA: [string, string] = [...customTeamA];
+    let nextB: [string, string] = [...customTeamB];
+    let nextC: [string, string] = [...customTeamC];
+    let nextD: [string, string] = [...customTeamD];
+    let nextOdd = customOddD;
+
+    if (teamKey === 'teamA') {
+      nextA[slotIndex] = newPlayerId;
+      setCustomTeamA(nextA);
+    } else if (teamKey === 'teamB') {
+      nextB[slotIndex] = newPlayerId;
+      setCustomTeamB(nextB);
+    } else if (teamKey === 'teamC') {
+      nextC[slotIndex] = newPlayerId;
+      setCustomTeamC(nextC);
+    } else if (teamKey === 'teamD') {
+      nextD[slotIndex] = newPlayerId;
+      setCustomTeamD(nextD);
+    } else if (teamKey === 'oddD') {
+      nextOdd = newPlayerId;
+      setCustomOddD(nextOdd);
+    }
+
+    if (!series) return;
+
+    // Build updated matches for the tournament format
+    const updatedMatches = series.matches.map((m, idx) => {
+      if (idx === 0) {
+        // Match 1 is Team A vs Team B
+        return {
+          ...m,
+          teamA: { slot1PlayerId: nextA[0], slot2PlayerId: nextA[1] },
+          teamB: { slot1PlayerId: nextB[0], slot2PlayerId: nextB[1] },
+        };
+      }
+      if (idx === 1) {
+        // Match 2
+        if (series.format === '6_players_semi_final') {
+          return {
+            ...m,
+            teamB: { slot1PlayerId: nextC[0], slot2PlayerId: nextC[1] },
+          };
+        }
+        if (series.format === '7_players_odd_series') {
+          return {
+            ...m,
+            teamA: { slot1PlayerId: nextC[0], slot2PlayerId: nextC[1] },
+            teamB: { slot1PlayerId: nextOdd, slot2PlayerId: m.teamB.slot2PlayerId },
+          };
+        }
+        if (series.format === '8_players_bracket') {
+          return {
+            ...m,
+            teamA: { slot1PlayerId: nextC[0], slot2PlayerId: nextC[1] },
+            teamB: { slot1PlayerId: nextD[0], slot2PlayerId: nextD[1] },
+          };
+        }
+      }
+      return m;
+    });
+
+    const updatedSeries: TournamentSeries = {
+      ...series,
+      teamsDistributed: {
+        teamA: nextA,
+        teamB: nextB,
+        teamC: series.teamsDistributed.teamC ? nextC : undefined,
+        teamD: series.teamsDistributed.teamD ? nextD : undefined,
+        singlePlayerD: series.teamsDistributed.singlePlayerD ? nextOdd : undefined,
+      },
+      matches: updatedMatches,
+    };
+
+    setSeries(updatedSeries);
+
+    // Sync court inputs if focused match 1
+    if (focusedMatchIndex === 1) {
+      setA1(nextA[0]);
+      setA2(nextA[1]);
+      setB1(nextB[0]);
+      setB2(nextB[1]);
+    } else if (focusedMatchIndex === 2 && updatedMatches[1]) {
+      setA1(updatedMatches[1].teamA.slot1PlayerId);
+      setA2(updatedMatches[1].teamA.slot2PlayerId);
+      setB1(updatedMatches[1].teamB.slot1PlayerId);
+      setB2(updatedMatches[1].teamB.slot2PlayerId);
+    }
+  };
+
+  // Helper to check if a player is already assigned in another custom team slot
+  const isPlayerSelectedElsewhere = (playerId: string, currentTeam: string, currentSlot: number) => {
+    if (!playerId) return false;
+    if (currentTeam !== 'teamA' && (customTeamA[0] === playerId || customTeamA[1] === playerId)) return true;
+    if (currentTeam === 'teamA' && customTeamA[1 - currentSlot] === playerId) return true;
+
+    if (currentTeam !== 'teamB' && (customTeamB[0] === playerId || customTeamB[1] === playerId)) return true;
+    if (currentTeam === 'teamB' && customTeamB[1 - currentSlot] === playerId) return true;
+
+    if (series?.teamsDistributed.teamC) {
+      if (currentTeam !== 'teamC' && (customTeamC[0] === playerId || customTeamC[1] === playerId)) return true;
+      if (currentTeam === 'teamC' && customTeamC[1 - currentSlot] === playerId) return true;
+    }
+
+    if (series?.teamsDistributed.singlePlayerD) {
+      if (currentTeam !== 'oddD' && customOddD === playerId) return true;
+    }
+
+    if (series?.teamsDistributed.teamD) {
+      if (currentTeam !== 'teamD' && (customTeamD[0] === playerId || customTeamD[1] === playerId)) return true;
+      if (currentTeam === 'teamD' && customTeamD[1 - currentSlot] === playerId) return true;
+    }
+
+    return false;
+  };
 
   // Initial load if none
   useEffect(() => {
@@ -338,15 +483,15 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
       {/* 2. TOURNAMENT SERIES PROGRESSION & BRACKET HEADER */}
       {series && (
         <div className="bg-[#111f1a] border-2 border-court-600 rounded-2xl p-4 mb-4 shadow-xl">
-          <div className="flex items-center justify-between mb-3 border-b border-court-700/80 pb-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 border-b border-court-700/80 pb-3">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-black">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-black shrink-0">
                 <Trophy className="w-4 h-4" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-extrabold text-white tracking-wide">
-                    Tournament Series #{series.seriesNumber}
+                    Tournament Series
                   </h2>
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-bold border border-amber-400/30">
                     {series.totalPlayers} Players • {series.matches.length} Matches
@@ -362,27 +507,281 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               </div>
             </div>
 
-            {/* Re-Shuffle / Start New Series Button */}
-            <button
-              type="button"
-              onClick={() => {
-                setSeriesNumber((prev) => prev + 1);
-                startNewSeries();
-              }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-court-800 hover:bg-court-750 border border-court-600 text-gator-lime text-xs font-bold shadow-sm transition-all min-h-[40px] active:scale-95"
-              title="Shuffle teams and start a new tournament series"
-            >
-              <RotateCw className="w-3.5 h-3.5" />
-              <span>Shuffle Series</span>
-            </button>
+            {/* Toggle Random vs Custom Teams + Shuffle Button */}
+            <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+              <div className="flex items-center p-1 rounded-xl bg-court-800 border border-court-600">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTeamMode('random');
+                    startNewSeries();
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    teamMode === 'random'
+                      ? 'bg-gator-lime text-black font-extrabold shadow-sm'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                  title="Randomly shuffle active players into teams"
+                >
+                  <Shuffle className="w-3.5 h-3.5" />
+                  <span>Random</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTeamMode('custom');
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    teamMode === 'custom'
+                      ? 'bg-gator-orange text-black font-extrabold shadow-sm'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                  title="Select and assign custom teams manually"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Custom Teams</span>
+                </button>
+              </div>
+
+              {teamMode === 'random' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSeriesNumber((prev) => prev + 1);
+                    startNewSeries();
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-court-800 hover:bg-court-750 border border-court-600 text-gator-lime text-xs font-bold shadow-sm transition-all min-h-[38px] active:scale-95"
+                  title="Re-shuffle teams randomly"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                  <span>Re-Shuffle</span>
+                </button>
+              )}
+            </div>
           </div>
+
+          {/* CUSTOM TEAM SELECTOR (Visible when Custom Teams is selected) */}
+          {teamMode === 'custom' && (
+            <div className="mb-4 p-3.5 rounded-xl bg-[#0b1410] border border-amber-500/50 shadow-inner animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-court-700/60">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-300">
+                  <Users className="w-4 h-4 text-amber-400" />
+                  <span>Custom Team Builder — Assign Players to Teams</span>
+                </div>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  {availablePool.length} Active Players
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+                {/* Team A */}
+                <div className="p-2.5 rounded-xl bg-court-800/90 border border-gator-lime/50">
+                  <span className="text-[11px] font-black text-gator-lime uppercase tracking-wider block mb-1.5">
+                    🏸 Team A
+                  </span>
+                  <div className="space-y-1.5">
+                    <select
+                      value={customTeamA[0]}
+                      onChange={(e) => handleUpdateCustomSlot('teamA', 0, e.target.value)}
+                      className="w-full bg-[#111f1a] border border-court-600 rounded-lg p-2 text-xs text-white font-medium focus:ring-1 focus:ring-gator-lime"
+                    >
+                      <option value="">Slot 1: Select Player</option>
+                      {availablePool.map((p) => (
+                        <option
+                          key={p.id}
+                          value={p.id}
+                          disabled={isPlayerSelectedElsewhere(p.id, 'teamA', 0)}
+                        >
+                          {p.name} {isPlayerSelectedElsewhere(p.id, 'teamA', 0) ? '(Picked)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={customTeamA[1]}
+                      onChange={(e) => handleUpdateCustomSlot('teamA', 1, e.target.value)}
+                      className="w-full bg-[#111f1a] border border-court-600 rounded-lg p-2 text-xs text-white font-medium focus:ring-1 focus:ring-gator-lime"
+                    >
+                      <option value="">Slot 2: Select Player</option>
+                      {availablePool.map((p) => (
+                        <option
+                          key={p.id}
+                          value={p.id}
+                          disabled={isPlayerSelectedElsewhere(p.id, 'teamA', 1)}
+                        >
+                          {p.name} {isPlayerSelectedElsewhere(p.id, 'teamA', 1) ? '(Picked)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Team B */}
+                <div className="p-2.5 rounded-xl bg-court-800/90 border border-orange-500/50">
+                  <span className="text-[11px] font-black text-orange-400 uppercase tracking-wider block mb-1.5">
+                    🏸 Team B
+                  </span>
+                  <div className="space-y-1.5">
+                    <select
+                      value={customTeamB[0]}
+                      onChange={(e) => handleUpdateCustomSlot('teamB', 0, e.target.value)}
+                      className="w-full bg-[#111f1a] border border-court-600 rounded-lg p-2 text-xs text-white font-medium focus:ring-1 focus:ring-orange-400"
+                    >
+                      <option value="">Slot 1: Select Player</option>
+                      {availablePool.map((p) => (
+                        <option
+                          key={p.id}
+                          value={p.id}
+                          disabled={isPlayerSelectedElsewhere(p.id, 'teamB', 0)}
+                        >
+                          {p.name} {isPlayerSelectedElsewhere(p.id, 'teamB', 0) ? '(Picked)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={customTeamB[1]}
+                      onChange={(e) => handleUpdateCustomSlot('teamB', 1, e.target.value)}
+                      className="w-full bg-[#111f1a] border border-court-600 rounded-lg p-2 text-xs text-white font-medium focus:ring-1 focus:ring-orange-400"
+                    >
+                      <option value="">Slot 2: Select Player</option>
+                      {availablePool.map((p) => (
+                        <option
+                          key={p.id}
+                          value={p.id}
+                          disabled={isPlayerSelectedElsewhere(p.id, 'teamB', 1)}
+                        >
+                          {p.name} {isPlayerSelectedElsewhere(p.id, 'teamB', 1) ? '(Picked)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Team C (if 6, 7, or 8 players) */}
+                {series.teamsDistributed.teamC && (
+                  <div className="p-2.5 rounded-xl bg-court-800/90 border border-cyan-500/50">
+                    <span className="text-[11px] font-black text-cyan-400 uppercase tracking-wider block mb-1.5">
+                      🏸 Team C
+                    </span>
+                    <div className="space-y-1.5">
+                      <select
+                        value={customTeamC[0]}
+                        onChange={(e) => handleUpdateCustomSlot('teamC', 0, e.target.value)}
+                        className="w-full bg-[#111f1a] border border-court-600 rounded-lg p-2 text-xs text-white font-medium focus:ring-1 focus:ring-cyan-400"
+                      >
+                        <option value="">Slot 1: Select Player</option>
+                        {availablePool.map((p) => (
+                          <option
+                            key={p.id}
+                            value={p.id}
+                            disabled={isPlayerSelectedElsewhere(p.id, 'teamC', 0)}
+                          >
+                            {p.name} {isPlayerSelectedElsewhere(p.id, 'teamC', 0) ? '(Picked)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={customTeamC[1]}
+                        onChange={(e) => handleUpdateCustomSlot('teamC', 1, e.target.value)}
+                        className="w-full bg-[#111f1a] border border-court-600 rounded-lg p-2 text-xs text-white font-medium focus:ring-1 focus:ring-cyan-400"
+                      >
+                        <option value="">Slot 2: Select Player</option>
+                        {availablePool.map((p) => (
+                          <option
+                            key={p.id}
+                            value={p.id}
+                            disabled={isPlayerSelectedElsewhere(p.id, 'teamC', 1)}
+                          >
+                            {p.name} {isPlayerSelectedElsewhere(p.id, 'teamC', 1) ? '(Picked)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                {/* Single Odd Player D (if 7 players) */}
+                {series.teamsDistributed.singlePlayerD !== undefined && (
+                  <div className="p-2.5 rounded-xl bg-court-800/90 border border-amber-400/50">
+                    <span className="text-[11px] font-black text-amber-300 uppercase tracking-wider block mb-1.5">
+                      🏸 Odd Player (Single)
+                    </span>
+                    <div className="space-y-1.5">
+                      <select
+                        value={customOddD}
+                        onChange={(e) => handleUpdateCustomSlot('oddD', 0, e.target.value)}
+                        className="w-full bg-[#111f1a] border border-court-600 rounded-lg p-2 text-xs text-white font-medium focus:ring-1 focus:ring-amber-400"
+                      >
+                        <option value="">Select Odd Player</option>
+                        {availablePool.map((p) => (
+                          <option
+                            key={p.id}
+                            value={p.id}
+                            disabled={isPlayerSelectedElsewhere(p.id, 'oddD', 0)}
+                          >
+                            {p.name} {isPlayerSelectedElsewhere(p.id, 'oddD', 0) ? '(Picked)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-[10px] text-slate-400 italic">
+                        Plays in Semi-Final with Match 1 loser
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Team D (if 8 players) */}
+                {series.teamsDistributed.teamD && (
+                  <div className="p-2.5 rounded-xl bg-court-800/90 border border-purple-500/50">
+                    <span className="text-[11px] font-black text-purple-400 uppercase tracking-wider block mb-1.5">
+                      🏸 Team D
+                    </span>
+                    <div className="space-y-1.5">
+                      <select
+                        value={customTeamD[0]}
+                        onChange={(e) => handleUpdateCustomSlot('teamD', 0, e.target.value)}
+                        className="w-full bg-[#111f1a] border border-court-600 rounded-lg p-2 text-xs text-white font-medium focus:ring-1 focus:ring-purple-400"
+                      >
+                        <option value="">Slot 1: Select Player</option>
+                        {availablePool.map((p) => (
+                          <option
+                            key={p.id}
+                            value={p.id}
+                            disabled={isPlayerSelectedElsewhere(p.id, 'teamD', 0)}
+                          >
+                            {p.name} {isPlayerSelectedElsewhere(p.id, 'teamD', 0) ? '(Picked)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={customTeamD[1]}
+                        onChange={(e) => handleUpdateCustomSlot('teamD', 1, e.target.value)}
+                        className="w-full bg-[#111f1a] border border-court-600 rounded-lg p-2 text-xs text-white font-medium focus:ring-1 focus:ring-purple-400"
+                      >
+                        <option value="">Slot 2: Select Player</option>
+                        {availablePool.map((p) => (
+                          <option
+                            key={p.id}
+                            value={p.id}
+                            disabled={isPlayerSelectedElsewhere(p.id, 'teamD', 1)}
+                          >
+                            {p.name} {isPlayerSelectedElsewhere(p.id, 'teamD', 1) ? '(Picked)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Tournament Champion Banner if Series Completed */}
           {series.isCompleted && series.championTeam && (
             <div className="bg-gradient-to-r from-amber-500/20 via-gator-lime/20 to-amber-500/20 border-2 border-amber-400/60 rounded-xl p-3.5 mb-3 text-center shadow-lg animate-in fade-in zoom-in-95 duration-300">
               <div className="inline-flex items-center justify-center gap-1.5 text-amber-400 font-black text-sm uppercase tracking-wider mb-1">
                 <Crown className="w-5 h-5 text-amber-400" />
-                <span>Tournament Series #{series.seriesNumber} Champions</span>
+                <span>Tournament Champions</span>
                 <Crown className="w-5 h-5 text-amber-400" />
               </div>
               <div className="text-lg font-black text-white">
@@ -399,7 +798,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 }}
                 className="mt-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs shadow-md transition-all active:scale-95"
               >
-                Start Series #{series.seriesNumber + 1} (Re-Shuffle) 🏸
+                Start Next Tournament Series 🏸
               </button>
             </div>
           )}

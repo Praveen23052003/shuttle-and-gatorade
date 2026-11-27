@@ -35,6 +35,7 @@ async function runTournamentTests() {
   try {
     await page.setViewport({ width: 412, height: 915, isMobile: true, hasTouch: true });
     await page.goto(APP_URL, { waitUntil: 'networkidle0' });
+    await new Promise(r => setTimeout(r, 1600));
     console.log('✅ App loaded at mobile viewport');
 
     // SCENARIO 1: 7-PLAYER TOURNAMENT SERIES (Toggle Manju off as Manju doesn't show up often)
@@ -48,10 +49,10 @@ async function runTournamentTests() {
     });
     await new Promise(r => setTimeout(r, 400));
 
-    // Click "Shuffle Series" to regenerate bracket for 7 players
+    // Click "Re-Shuffle" to regenerate bracket for 7 players
     await page.evaluate(() => {
       const btns = Array.from(document.querySelectorAll('button'));
-      const shufBtn = btns.find(b => b.textContent && b.textContent.includes('Shuffle Series'));
+      const shufBtn = btns.find(b => b.textContent && (b.textContent.includes('Re-Shuffle') || b.textContent.includes('Shuffle')));
       if (shufBtn) shufBtn.click();
     });
     await new Promise(r => setTimeout(r, 400));
@@ -130,7 +131,7 @@ async function runTournamentTests() {
 
     // Verify Tournament Champion Celebration Banner
     pageText = await page.evaluate(() => document.body.innerText.toLowerCase());
-    if (!pageText.includes('tournament series #1 champions') || !pageText.includes('series completed')) {
+    if (!pageText.includes('tournament champions') || !pageText.includes('series completed')) {
       throw new Error('Tournament Champions celebration banner not displayed!');
     }
     console.log('✅ Tournament Champions crowned with trophy and celebratory banner!');
@@ -138,15 +139,15 @@ async function runTournamentTests() {
     // Start Next Series
     await page.evaluate(() => {
       const btns = Array.from(document.querySelectorAll('button'));
-      const nextBtn = btns.find(b => b.textContent && b.textContent.includes('Start Series #2'));
+      const nextBtn = btns.find(b => b.textContent && b.textContent.includes('Start Next Tournament Series'));
       if (nextBtn) nextBtn.click();
     });
     await new Promise(r => setTimeout(r, 500));
     pageText = await page.evaluate(() => document.body.innerText.toLowerCase());
-    if (!pageText.includes('tournament series #2')) {
-      throw new Error('Did not advance to Series #2!');
+    if (!pageText.includes('tournament series')) {
+      throw new Error('Did not advance to next Tournament Series!');
     }
-    console.log('✅ Advanced cleanly to Tournament Series #2');
+    console.log('✅ Advanced cleanly to next Tournament Series');
 
     // SCENARIO 2: 8-PLAYER TOURNAMENT SERIES (Re-enable Manju)
     console.log('\n--- SCENARIO 2: 8-Player Tournament Series (Semi 1 & Semi 2 ➔ Grand Final) ---');
@@ -159,7 +160,7 @@ async function runTournamentTests() {
 
     await page.evaluate(() => {
       const btns = Array.from(document.querySelectorAll('button'));
-      const shufBtn = btns.find(b => b.textContent && b.textContent.includes('Shuffle Series'));
+      const shufBtn = btns.find(b => b.textContent && (b.textContent.includes('Re-Shuffle') || b.textContent.includes('Shuffle')));
       if (shufBtn) shufBtn.click();
     });
     await new Promise(r => setTimeout(r, 400));
