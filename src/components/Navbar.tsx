@@ -62,16 +62,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => setActiveTab('match')}
             className="flex items-center gap-2.5 cursor-pointer group"
           >
-            <div className="w-10 h-10 rounded-xl overflow-hidden bg-black/80 border border-white/10 flex items-center justify-center p-0.5 shadow-md group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 rounded-xl overflow-hidden bg-white/95 border border-white/20 flex items-center justify-center p-0.5 shadow-md group-hover:scale-105 transition-transform">
               <img 
                 src="/favicon.png" 
-                alt="Betminton Logo" 
+                alt="Shuttle & Gatorade Logo" 
                 className="w-full h-full object-contain rounded-lg" 
               />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-black tracking-tight text-white text-base">Betminton</span>
+                <span className="font-extrabold tracking-tight text-white text-base">Shuttle</span>
                 <span className="text-gator-lime font-black text-base">&amp;</span>
                 <span className="font-extrabold tracking-tight text-gator-orange text-base">Gatorade</span>
               </div>

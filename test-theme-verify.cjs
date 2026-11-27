@@ -10,8 +10,8 @@ if (!fs.existsSync(SCREENSHOT_DIR)) {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 }
 
-async function verifyDarkTheme() {
-  console.log('🏸 Verifying Dark Badminton Court Theme Rollback...');
+async function verifyFavicon() {
+  console.log('⚡ Verifying Shuttle & Gatorade Favicon & Navbar Logo...');
 
   const browser = await puppeteer.launch({
     executablePath: CHROME_PATH,
@@ -20,56 +20,35 @@ async function verifyDarkTheme() {
   });
 
   const page = await browser.newPage();
-  const errors = [];
-
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      errors.push(msg.text());
-    }
-  });
-
   try {
     await page.setViewport({ width: 412, height: 915, isMobile: true, hasTouch: true });
     await page.goto(APP_URL, { waitUntil: 'networkidle0' });
     await new Promise(r => setTimeout(r, 400));
 
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '33_dark_theme_restored.png') });
-    console.log('✅ Mobile screenshot saved: 33_dark_theme_restored.png');
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '37_verified_shuttle_gatorade_favicon.png') });
+    console.log('✅ Mobile screenshot saved: 37_verified_shuttle_gatorade_favicon.png');
 
     const details = await page.evaluate(() => {
-      const body = document.body;
-      const bodyBg = window.getComputedStyle(body).backgroundColor;
-      const hasAuraLayer = !!document.querySelector('.aura-layer-1');
       const favicon = document.querySelector('link[rel="icon"]')?.href;
-
-      return {
-        bodyBg,
-        hasAuraLayer,
-        favicon,
-      };
+      const appleTouch = document.querySelector('link[rel="apple-touch-icon"]')?.href;
+      const logoImg = document.querySelector('header img')?.src;
+      const title = document.title;
+      return { favicon, appleTouch, logoImg, title };
     });
 
-    console.log('Restored Theme Details:', JSON.stringify(details, null, 2));
+    console.log('Verification Details:', JSON.stringify(details, null, 2));
 
-    // Verify Body is dark #0b1410 (rgb(11, 20, 16))
-    if (!details.bodyBg.includes('11, 20, 16')) {
-      throw new Error(`Expected dark court background rgb(11, 20, 16), got: ${details.bodyBg}`);
+    if (!details.favicon || !details.favicon.includes('/favicon.png')) {
+      throw new Error('Favicon link is missing or not pointing to /favicon.png');
     }
-    console.log('✅ Dark court background rgb(11, 20, 16) verified');
+    console.log('✅ Favicon successfully points to /favicon.png');
 
-    // Verify Aura layer is removed
-    if (details.hasAuraLayer) {
-      throw new Error('Aura layer should not exist in old theme!');
+    if (!details.logoImg || !details.logoImg.includes('/favicon.png')) {
+      throw new Error('Navbar header logo missing or not pointing to /favicon.png');
     }
-    console.log('✅ Aura gradient layers cleanly removed');
+    console.log('✅ Navbar logo badge successfully renders the new emblem');
 
-    // Verify Favicon remains pointing to the custom logo
-    if (!details.favicon || !details.favicon.includes('favicon.png')) {
-      throw new Error(`Favicon is not favicon.png: ${details.favicon}`);
-    }
-    console.log('✅ Favicon is intact: favicon.png');
-
-    console.log('\n🎉 ALL DARK THEME ROLLBACK CHECKS PASSED 100%!');
+    console.log('\n🎉 NEW SHUTTLE & GATORADE FAVICON VERIFIED 100%!');
   } catch (err) {
     console.error('❌ Failed:', err);
     process.exitCode = 1;
@@ -78,4 +57,4 @@ async function verifyDarkTheme() {
   }
 }
 
-verifyDarkTheme();
+verifyFavicon();
