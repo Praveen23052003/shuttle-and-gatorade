@@ -34,7 +34,11 @@ interface MatchSetupProps {
     scoreB?: number;
     notes?: string;
     sideBets?: DebtRecord[];
+    tournamentId?: string;
+    tournamentSeriesNumber?: number;
+    tournamentStageName?: string;
   }) => void;
+  onSaveTournament?: (series: TournamentSeries) => void;
   onOpenRoster: () => void;
 }
 
@@ -45,6 +49,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
   onSelectAllSessionPlayers,
   onClearSessionPlayers,
   onRecordMatch,
+  onSaveTournament,
   onOpenRoster,
 }) => {
   const activePlayers = useMemo(() => players.filter((p) => !p.archived), [players]);
@@ -109,6 +114,9 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
     const newSeries = createTournamentSeries(pool.map((p) => p.id), seriesNumber);
     if (newSeries) {
       setSeries(newSeries);
+      if (onSaveTournament) {
+        onSaveTournament(newSeries);
+      }
       setFocusedMatchIndex(1);
 
       // Load Match 1 into court slots
@@ -218,6 +226,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
     const sA = scoreA.trim() !== '' ? parseInt(scoreA, 10) : undefined;
     const sB = scoreB.trim() !== '' ? parseInt(scoreB, 10) : undefined;
 
+    const currentStageName = series?.matches.find((m) => m.matchIndex === focusedMatchIndex)?.stageName;
+
     // Record the actual match in the global ledger
     onRecordMatch({
       teamA: { slot1PlayerId: a1, slot2PlayerId: a2 },
@@ -231,12 +241,18 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
       scoreB: sB,
       notes: notes.trim() || undefined,
       sideBets: sideBets.length > 0 ? sideBets : undefined,
+      tournamentId: series?.id,
+      tournamentSeriesNumber: series?.seriesNumber,
+      tournamentStageName: currentStageName,
     });
 
     // Advance tournament series
     if (series) {
       const advanced = advanceTournamentSeries(series, winner, sA, sB, chosenLoserId);
       setSeries(advanced);
+      if (onSaveTournament) {
+        onSaveTournament(advanced);
+      }
 
       // Check if series completed
       if (advanced.isCompleted) {

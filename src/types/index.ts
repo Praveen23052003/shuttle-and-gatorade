@@ -17,6 +17,9 @@ export interface DebtRecord {
 export interface Match {
   id: string;
   timestamp: number;
+  tournamentId?: string;
+  tournamentSeriesNumber?: number;
+  tournamentStageName?: string;
   teamA: {
     slot1PlayerId: string;
     slot2PlayerId: string;
@@ -131,6 +134,8 @@ export interface TournamentSeries {
   chosenLoserIdForMatch2?: string;
   championTeam?: [string, string];
   isCompleted: boolean;
+  createdAt?: number;
+  completedAt?: number;
 }
 
 export interface AppState {
@@ -141,4 +146,5 @@ export interface AppState {
   selectedSessionPlayerIds?: string[];
   customCourtFee?: number; // Optional user override for court fee
   activeTournamentSeries?: TournamentSeries;
+  tournaments?: TournamentSeries[]; // Completed and saved tournament series history
 }
