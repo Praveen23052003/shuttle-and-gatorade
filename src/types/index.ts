@@ -99,6 +99,40 @@ export interface PlayerPaymentBreakdown {
   netTotal: number;   // courtMoney + (toGive - toReceive) * 20
 }
 
+export interface TournamentMatchState {
+  matchIndex: number; // 1, 2, or 3
+  stageName: string;  // e.g. 'Round 1', 'Semi-Final', 'Grand Final'
+  teamA: { slot1PlayerId: string; slot2PlayerId: string };
+  teamB: { slot1PlayerId: string; slot2PlayerId: string };
+  winner?: 'teamA' | 'teamB';
+  scoreA?: number;
+  scoreB?: number;
+  stake: number;
+  slot1Stake?: number;
+  slot2Stake?: number;
+  isCompleted: boolean;
+  recordedMatchId?: string;
+}
+
+export interface TournamentSeries {
+  id: string;
+  seriesNumber: number;
+  totalPlayers: number;
+  format: '4_players_final' | '6_players_semi_final' | '7_players_odd_series' | '8_players_bracket' | '5_players_series';
+  teamsDistributed: {
+    teamA: [string, string];
+    teamB: [string, string];
+    teamC?: [string, string];
+    teamD?: [string, string];
+    singlePlayerD?: string;
+  };
+  currentMatchIndex: number; // 1, 2, or 3
+  matches: TournamentMatchState[];
+  chosenLoserIdForMatch2?: string;
+  championTeam?: [string, string];
+  isCompleted: boolean;
+}
+
 export interface AppState {
   version: number;
   players: Player[];
@@ -106,4 +140,5 @@ export interface AppState {
   settlements: Settlement[];
   selectedSessionPlayerIds?: string[];
   customCourtFee?: number; // Optional user override for court fee
+  activeTournamentSeries?: TournamentSeries;
 }

@@ -7,7 +7,9 @@ import type {
   PlayerPaymentBreakdown, 
   PlayerStats, 
   Settlement, 
-  SevenPlayerRotation 
+  SevenPlayerRotation,
+  TournamentMatchState,
+  TournamentSeries 
 } from '../types';
 
 export const INITIAL_PLAYER_NAMES = [
@@ -229,6 +231,401 @@ export function formSevenPlayerTeamD(
     selectedLoserId: chosenLoserId,
     teamD: [chosenLoserId, rotation.oddPlayerId],
   };
+}
+
+/**
+ * Creates a Tournament Series based on present players count (4, 6, 7, 8, etc.):
+ * - 4 Players: 1 Match (Grand Final)
+ * - 6 Players: 2 Matches (Semi-Final -> Grand Final)
+ * - 7 Players: 3 Matches (Round 1 -> Semi-Final [Odd Rule] -> Grand Final)
+ * - 8 Players: 3 Matches (Semi-Final 1 -> Semi-Final 2 -> Grand Final)
+ */
+export function createTournamentSeries(
+  playerIds: string[],
+  seriesNumber: number = 1
+): TournamentSeries | null {
+  if (playerIds.length < 4) return null;
+
+  // Shuffle player IDs randomly
+  const shuffled = [...playerIds];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
+  const count = shuffled.length;
+  const seriesId = `series_${Date.now()}`;
+
+  // 4 Players: Single Grand Final
+  if (count === 4) {
+    const teamA: [string, string] = [shuffled[0], shuffled[1]];
+    const teamB: [string, string] = [shuffled[2], shuffled[3]];
+    return {
+      id: seriesId,
+      seriesNumber,
+      totalPlayers: 4,
+      format: '4_players_final',
+      teamsDistributed: { teamA, teamB },
+      currentMatchIndex: 1,
+      isCompleted: false,
+      matches: [
+        {
+          matchIndex: 1,
+          stageName: 'Grand Final 🏆',
+          teamA: { slot1PlayerId: teamA[0], slot2PlayerId: teamA[1] },
+          teamB: { slot1PlayerId: teamB[0], slot2PlayerId: teamB[1] },
+          stake: 1,
+          isCompleted: false,
+        },
+      ],
+    };
+  }
+
+  // 6 Players: Match 1 Semi-Final -> Match 2 Grand Final
+  if (count === 6) {
+    const teamA: [string, string] = [shuffled[0], shuffled[1]];
+    const teamB: [string, string] = [shuffled[2], shuffled[3]];
+    const teamC: [string, string] = [shuffled[4], shuffled[5]];
+    return {
+      id: seriesId,
+      seriesNumber,
+      totalPlayers: 6,
+      format: '6_players_semi_final',
+      teamsDistributed: { teamA, teamB, teamC },
+      currentMatchIndex: 1,
+      isCompleted: false,
+      matches: [
+        {
+          matchIndex: 1,
+          stageName: 'Match 1 (Semi-Final)',
+          teamA: { slot1PlayerId: teamA[0], slot2PlayerId: teamA[1] },
+          teamB: { slot1PlayerId: teamB[0], slot2PlayerId: teamB[1] },
+          stake: 1,
+          isCompleted: false,
+        },
+        {
+          matchIndex: 2,
+          stageName: 'Match 2 (Grand Final 🏆)',
+          teamA: { slot1PlayerId: '', slot2PlayerId: '' }, // populated from Match 1 winner
+          teamB: { slot1PlayerId: teamC[0], slot2PlayerId: teamC[1] },
+          stake: 1,
+          isCompleted: false,
+        },
+      ],
+    };
+  }
+
+  // 7 Players: Round 1 -> Semi-Final (Odd Rule) -> Grand Final
+  if (count === 7) {
+    const teamA: [string, string] = [shuffled[0], shuffled[1]];
+    const teamB: [string, string] = [shuffled[2], shuffled[3]];
+    const teamC: [string, string] = [shuffled[4], shuffled[5]];
+    const singlePlayerD = shuffled[6];
+    return {
+      id: seriesId,
+      seriesNumber,
+      totalPlayers: 7,
+      format: '7_players_odd_series',
+      teamsDistributed: { teamA, teamB, teamC, singlePlayerD },
+      currentMatchIndex: 1,
+      isCompleted: false,
+      matches: [
+        {
+          matchIndex: 1,
+          stageName: 'Match 1 (Round 1: Team A vs Team B)',
+          teamA: { slot1PlayerId: teamA[0], slot2PlayerId: teamA[1] },
+          teamB: { slot1PlayerId: teamB[0], slot2PlayerId: teamB[1] },
+          stake: 1,
+          isCompleted: false,
+        },
+        {
+          matchIndex: 2,
+          stageName: 'Match 2 (Semi-Final: Team C vs Odd Player + Loser)',
+          teamA: { slot1PlayerId: teamC[0], slot2PlayerId: teamC[1] },
+          teamB: { slot1PlayerId: singlePlayerD, slot2PlayerId: '' }, // populated after Match 1
+          stake: 1,
+          isCompleted: false,
+        },
+        {
+          matchIndex: 3,
+          stageName: 'Match 3 (Grand Final 🏆: Winner 1 vs Winner 2)',
+          teamA: { slot1PlayerId: '', slot2PlayerId: '' },
+          teamB: { slot1PlayerId: '', slot2PlayerId: '' },
+          stake: 1,
+          isCompleted: false,
+        },
+      ],
+    };
+  }
+
+  // 8 Players: Dual Semi-Finals -> Grand Final
+  if (count >= 8) {
+    const teamA: [string, string] = [shuffled[0], shuffled[1]];
+    const teamB: [string, string] = [shuffled[2], shuffled[3]];
+    const teamC: [string, string] = [shuffled[4], shuffled[5]];
+    const teamD: [string, string] = [shuffled[6], shuffled[7]];
+    return {
+      id: seriesId,
+      seriesNumber,
+      totalPlayers: 8,
+      format: '8_players_bracket',
+      teamsDistributed: { teamA, teamB, teamC, teamD },
+      currentMatchIndex: 1,
+      isCompleted: false,
+      matches: [
+        {
+          matchIndex: 1,
+          stageName: 'Match 1 (Semi-Final 1: Team A vs Team B)',
+          teamA: { slot1PlayerId: teamA[0], slot2PlayerId: teamA[1] },
+          teamB: { slot1PlayerId: teamB[0], slot2PlayerId: teamB[1] },
+          stake: 1,
+          isCompleted: false,
+        },
+        {
+          matchIndex: 2,
+          stageName: 'Match 2 (Semi-Final 2: Team C vs Team D)',
+          teamA: { slot1PlayerId: teamC[0], slot2PlayerId: teamC[1] },
+          teamB: { slot1PlayerId: teamD[0], slot2PlayerId: teamD[1] },
+          stake: 1,
+          isCompleted: false,
+        },
+        {
+          matchIndex: 3,
+          stageName: 'Match 3 (Grand Final 🏆: Winner 1 vs Winner 2)',
+          teamA: { slot1PlayerId: '', slot2PlayerId: '' },
+          teamB: { slot1PlayerId: '', slot2PlayerId: '' },
+          stake: 1,
+          isCompleted: false,
+        },
+      ],
+    };
+  }
+
+  // 5 Players: Match 1 -> Match 2 Final
+  const teamA: [string, string] = [shuffled[0], shuffled[1]];
+  const teamB: [string, string] = [shuffled[2], shuffled[3]];
+  const singlePlayerD = shuffled[4];
+  return {
+    id: seriesId,
+    seriesNumber,
+    totalPlayers: 5,
+    format: '5_players_series',
+    teamsDistributed: { teamA, teamB, singlePlayerD },
+    currentMatchIndex: 1,
+    isCompleted: false,
+    matches: [
+      {
+        matchIndex: 1,
+        stageName: 'Match 1 (Semi-Final: Team A vs Team B)',
+        teamA: { slot1PlayerId: teamA[0], slot2PlayerId: teamA[1] },
+        teamB: { slot1PlayerId: teamB[0], slot2PlayerId: teamB[1] },
+        stake: 1,
+        isCompleted: false,
+      },
+      {
+        matchIndex: 2,
+        stageName: 'Match 2 (Grand Final 🏆: Winner vs Odd Player + Loser)',
+        teamA: { slot1PlayerId: '', slot2PlayerId: '' },
+        teamB: { slot1PlayerId: singlePlayerD, slot2PlayerId: '' },
+        stake: 1,
+        isCompleted: false,
+      },
+    ],
+  };
+}
+
+/**
+ * Advances a Tournament Series after a match is recorded
+ */
+export function advanceTournamentSeries(
+  series: TournamentSeries,
+  completedMatchWinner: 'teamA' | 'teamB',
+  scoreA?: number,
+  scoreB?: number,
+  chosenLoserId?: string
+): TournamentSeries {
+  const updatedMatches = series.matches.map((m) => {
+    if (m.matchIndex === series.currentMatchIndex) {
+      return {
+        ...m,
+        winner: completedMatchWinner,
+        scoreA,
+        scoreB,
+        isCompleted: true,
+      };
+    }
+    return m;
+  });
+
+  const m1 = updatedMatches[0];
+  const m2 = updatedMatches[1];
+  const m3 = updatedMatches[2];
+
+  // Helper to extract winning team players
+  const getWinnerPlayers = (match: TournamentMatchState): [string, string] => {
+    if (match.winner === 'teamA') {
+      return [match.teamA.slot1PlayerId, match.teamA.slot2PlayerId];
+    }
+    return [match.teamB.slot1PlayerId, match.teamB.slot2PlayerId];
+  };
+
+  // Helper to extract losing team players
+  const getLoserPlayers = (match: TournamentMatchState): [string, string] => {
+    if (match.winner === 'teamA') {
+      return [match.teamB.slot1PlayerId, match.teamB.slot2PlayerId];
+    }
+    return [match.teamA.slot1PlayerId, match.teamA.slot2PlayerId];
+  };
+
+  // 1. If 4 Players (Only 1 match)
+  if (series.format === '4_players_final') {
+    return {
+      ...series,
+      matches: updatedMatches,
+      championTeam: getWinnerPlayers(m1),
+      isCompleted: true,
+      currentMatchIndex: 1,
+    };
+  }
+
+  // 2. If 6 Players (2 matches: Semi -> Final)
+  if (series.format === '6_players_semi_final') {
+    if (series.currentMatchIndex === 1) {
+      const winner1 = getWinnerPlayers(m1);
+      const nextMatch: TournamentMatchState = {
+        ...m2,
+        teamA: { slot1PlayerId: winner1[0], slot2PlayerId: winner1[1] },
+      };
+      return {
+        ...series,
+        currentMatchIndex: 2,
+        matches: [updatedMatches[0], nextMatch],
+      };
+    } else {
+      // Final completed
+      return {
+        ...series,
+        matches: updatedMatches,
+        championTeam: getWinnerPlayers(m2),
+        isCompleted: true,
+      };
+    }
+  }
+
+  // 3. If 7 Players (3 matches: Match 1 -> Match 2 Semi [Odd rule] -> Match 3 Final)
+  if (series.format === '7_players_odd_series') {
+    if (series.currentMatchIndex === 1) {
+      const m1Losers = getLoserPlayers(m1);
+      const selectedLoser = chosenLoserId && m1Losers.includes(chosenLoserId) ? chosenLoserId : m1Losers[0];
+      const singleD = series.teamsDistributed.singlePlayerD || '';
+
+      const nextMatch: TournamentMatchState = {
+        ...m2,
+        teamA: {
+          slot1PlayerId: series.teamsDistributed.teamC?.[0] || '',
+          slot2PlayerId: series.teamsDistributed.teamC?.[1] || '',
+        },
+        teamB: {
+          slot1PlayerId: singleD,
+          slot2PlayerId: selectedLoser,
+        },
+      };
+
+      return {
+        ...series,
+        chosenLoserIdForMatch2: selectedLoser,
+        currentMatchIndex: 2,
+        matches: [updatedMatches[0], nextMatch, updatedMatches[2]],
+      };
+    } else if (series.currentMatchIndex === 2) {
+      // Match 2 completed, advance to Match 3 Final
+      const winner1 = getWinnerPlayers(m1);
+      const winner2 = getWinnerPlayers(m2);
+
+      const finalMatch: TournamentMatchState = {
+        ...m3,
+        teamA: { slot1PlayerId: winner1[0], slot2PlayerId: winner1[1] },
+        teamB: { slot1PlayerId: winner2[0], slot2PlayerId: winner2[1] },
+      };
+
+      return {
+        ...series,
+        currentMatchIndex: 3,
+        matches: [updatedMatches[0], updatedMatches[1], finalMatch],
+      };
+    } else {
+      // Grand Final completed
+      return {
+        ...series,
+        matches: updatedMatches,
+        championTeam: getWinnerPlayers(m3),
+        isCompleted: true,
+      };
+    }
+  }
+
+  // 4. If 8 Players (3 matches: Semi 1 -> Semi 2 -> Grand Final)
+  if (series.format === '8_players_bracket') {
+    if (series.currentMatchIndex === 1) {
+      // Semi 1 completed, advance to Semi 2 (Team C vs Team D)
+      return {
+        ...series,
+        currentMatchIndex: 2,
+        matches: updatedMatches,
+      };
+    } else if (series.currentMatchIndex === 2) {
+      // Semi 2 completed, advance to Grand Final (Winner Semi 1 vs Winner Semi 2)
+      const winner1 = getWinnerPlayers(m1);
+      const winner2 = getWinnerPlayers(m2);
+
+      const finalMatch: TournamentMatchState = {
+        ...m3,
+        teamA: { slot1PlayerId: winner1[0], slot2PlayerId: winner1[1] },
+        teamB: { slot1PlayerId: winner2[0], slot2PlayerId: winner2[1] },
+      };
+
+      return {
+        ...series,
+        currentMatchIndex: 3,
+        matches: [updatedMatches[0], updatedMatches[1], finalMatch],
+      };
+    } else {
+      // Grand Final completed
+      return {
+        ...series,
+        matches: updatedMatches,
+        championTeam: getWinnerPlayers(m3),
+        isCompleted: true,
+      };
+    }
+  }
+
+  // 5. If 5 Players (2 matches)
+  if (series.currentMatchIndex === 1) {
+    const winner1 = getWinnerPlayers(m1);
+    const m1Losers = getLoserPlayers(m1);
+    const selectedLoser = chosenLoserId && m1Losers.includes(chosenLoserId) ? chosenLoserId : m1Losers[0];
+    const singleD = series.teamsDistributed.singlePlayerD || '';
+
+    const finalMatch: TournamentMatchState = {
+      ...m2,
+      teamA: { slot1PlayerId: winner1[0], slot2PlayerId: winner1[1] },
+      teamB: { slot1PlayerId: singleD, slot2PlayerId: selectedLoser },
+    };
+
+    return {
+      ...series,
+      currentMatchIndex: 2,
+      matches: [updatedMatches[0], finalMatch],
+    };
+  } else {
+    return {
+      ...series,
+      matches: updatedMatches,
+      championTeam: getWinnerPlayers(m2),
+      isCompleted: true,
+    };
+  }
 }
 
 /**

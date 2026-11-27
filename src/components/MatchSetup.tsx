@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import type { Player, BetMode, DebtRecord, ShuffledTeamsDistribution } from '../types';
+import type { Player, BetMode, DebtRecord, TournamentSeries } from '../types';
 import { 
-  Shuffle, 
   Minus, 
   Plus, 
   Trophy, 
@@ -12,10 +11,10 @@ import {
   Users,
   Check,
   RotateCw,
-  Sparkles,
-  UserCheck
+  Crown
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { createTournamentSeries, advanceTournamentSeries } from '../utils/engine';
 
 interface MatchSetupProps {
   players: Player[];
@@ -62,17 +61,18 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
     return activePlayers.find((p) => p.id === id);
   }, [activePlayers]);
 
-  // Distribution of all shuffled teams (Team A, B, C, and D / Single Player D)
-  const [distribution, setDistribution] = useState<ShuffledTeamsDistribution | null>(null);
+  // Tournament Series state
+  const [seriesNumber, setSeriesNumber] = useState<number>(1);
+  const [series, setSeries] = useState<TournamentSeries | null>(null);
 
-  // Slots selection for the active court match
+  // Currently focused match in the series (1, 2, or 3)
+  const [focusedMatchIndex, setFocusedMatchIndex] = useState<number>(1);
+
+  // Active court inputs for the currently focused match
   const [a1, setA1] = useState<string>('');
   const [a2, setA2] = useState<string>('');
   const [b1, setB1] = useState<string>('');
   const [b2, setB2] = useState<string>('');
-
-  // Active match label (e.g. "Match 1: Team A vs Team B")
-  const [activeMatchLabel, setActiveMatchLabel] = useState<string>('Match 1 (Team A vs Team B)');
 
   // Stakes configuration
   const [useIndividualStakes, setUseIndividualStakes] = useState<boolean>(false);
@@ -95,97 +95,80 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  // Shuffling logic for all present players
-  const performShuffle = useCallback(() => {
-    const pool = sessionPlayers.length >= 4 ? sessionPlayers : activePlayers;
+  // For 7-player odd rule: chosen loser from Match 1 to pair with odd player in Match 2
+  const [chosenLoserId, setChosenLoserId] = useState<string>('');
+
+  // Initialize or re-shuffle Tournament Series
+  const startNewSeries = useCallback((customPool?: Player[]) => {
+    const pool = customPool || (sessionPlayers.length >= 4 ? sessionPlayers : activePlayers);
     if (pool.length < 4) {
-      setValidationError('Need at least 4 active players to shuffle teams.');
+      setValidationError('Need at least 4 active players to start a tournament series.');
       return;
     }
 
-    // High entropy Fisher-Yates shuffle
-    const shuffled = [...pool].map((p) => p.id);
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    const newSeries = createTournamentSeries(pool.map((p) => p.id), seriesNumber);
+    if (newSeries) {
+      setSeries(newSeries);
+      setFocusedMatchIndex(1);
+
+      // Load Match 1 into court slots
+      const m1 = newSeries.matches[0];
+      setA1(m1.teamA.slot1PlayerId);
+      setA2(m1.teamA.slot2PlayerId);
+      setB1(m1.teamB.slot1PlayerId);
+      setB2(m1.teamB.slot2PlayerId);
+      setWinner('teamA');
+      setScoreA('');
+      setScoreB('');
+      setNotes('');
+      setSideBets([]);
+      setChosenLoserId('');
+      setValidationError(null);
     }
+  }, [sessionPlayers, activePlayers, seriesNumber]);
 
-    const dist: ShuffledTeamsDistribution = {
-      teamA: [shuffled[0], shuffled[1]],
-      teamB: [shuffled[2], shuffled[3]],
-      totalPresent: shuffled.length,
-    };
-
-    if (shuffled.length >= 6) {
-      dist.teamC = [shuffled[4], shuffled[5]];
-    }
-
-    if (shuffled.length === 5) {
-      dist.singlePlayerD = shuffled[4];
-    } else if (shuffled.length === 7) {
-      dist.singlePlayerD = shuffled[6];
-    } else if (shuffled.length >= 8) {
-      dist.teamD = [shuffled[6], shuffled[7]];
-    }
-
-    setDistribution(dist);
-
-    // Auto-load Team A and Team B into the court
-    setA1(dist.teamA[0]);
-    setA2(dist.teamA[1]);
-    setB1(dist.teamB[0]);
-    setB2(dist.teamB[1]);
-    setActiveMatchLabel('Match 1: Team A vs Team B');
-    setValidationError(null);
-  }, [sessionPlayers, activePlayers]);
-
-  // Initial load distribution if none exists
+  // Initial load if none
   useEffect(() => {
-    if (!distribution && activePlayers.length >= 4) {
-      performShuffle();
+    if (!series && activePlayers.length >= 4) {
+      startNewSeries();
     }
-  }, [distribution, activePlayers.length, performShuffle]);
+  }, [series, activePlayers.length, startNewSeries]);
 
-  // Load Match 1 into Court
-  const handleLoadMatch1 = () => {
-    if (!distribution) return;
-    setA1(distribution.teamA[0]);
-    setA2(distribution.teamA[1]);
-    setB1(distribution.teamB[0]);
-    setB2(distribution.teamB[1]);
-    setActiveMatchLabel('Match 1: Team A vs Team B');
+  // When focused match changes, update court inputs
+  const switchFocusedMatch = (idx: number) => {
+    if (!series) return;
+    const match = series.matches.find((m) => m.matchIndex === idx);
+    if (!match) return;
+
+    setFocusedMatchIndex(idx);
+    setA1(match.teamA.slot1PlayerId);
+    setA2(match.teamA.slot2PlayerId);
+    setB1(match.teamB.slot1PlayerId);
+    setB2(match.teamB.slot2PlayerId);
+    setWinner(match.winner || 'teamA');
+    setScoreA(match.scoreA !== undefined ? String(match.scoreA) : '');
+    setScoreB(match.scoreB !== undefined ? String(match.scoreB) : '');
     setValidationError(null);
   };
 
-  // Load Match 2 for 7-Player Odd Rule: Team C vs (Single Player D + Loser)
-  const handleLoadOddMatch2 = (chosenLoserId: string) => {
-    if (!distribution || !distribution.teamC || !distribution.singlePlayerD) return;
-    const singleName = getPlayer(distribution.singlePlayerD)?.name || 'Single Player';
-    const loserName = getPlayer(chosenLoserId)?.name || 'Loser';
+  // Helper for 7-player loser selection
+  const match1 = series?.matches[0];
+  const m1Losers = useMemo(() => {
+    if (!match1 || !match1.isCompleted || !match1.winner) return [];
+    if (match1.winner === 'teamA') {
+      return [match1.teamB.slot1PlayerId, match1.teamB.slot2PlayerId];
+    }
+    return [match1.teamA.slot1PlayerId, match1.teamA.slot2PlayerId];
+  }, [match1]);
 
-    // Team C becomes Court Team A, and [Single Player D, Chosen Loser] becomes Court Team B
-    setA1(distribution.teamC[0]);
-    setA2(distribution.teamC[1]);
-    setB1(distribution.singlePlayerD);
-    setB2(chosenLoserId);
-    setActiveMatchLabel(`Match 2: Team C vs Team D (${singleName} & ${loserName})`);
-    setNotes(`Match 2 (7-Player Odd Rule): Team C vs Team D (${singleName} & ${loserName})`);
-    setValidationError(null);
-  };
+  // If Match 1 finishes and chosenLoserId is not set, set default
+  useEffect(() => {
+    if (m1Losers.length > 0 && !chosenLoserId) {
+      setChosenLoserId(m1Losers[0]);
+    }
+  }, [m1Losers, chosenLoserId]);
 
-  // Load Match 2 for 8 Players (Team C vs Team D)
-  const handleLoadMatch2EightPlayers = () => {
-    if (!distribution || !distribution.teamC || !distribution.teamD) return;
-    setA1(distribution.teamC[0]);
-    setA2(distribution.teamC[1]);
-    setB1(distribution.teamD[0]);
-    setB2(distribution.teamD[1]);
-    setActiveMatchLabel('Match 2: Team C vs Team D');
-    setNotes('Match 2: Team C vs Team D');
-    setValidationError(null);
-  };
-
-  // Add side bet
+  // Side bet actions
   const handleAddSideBet = () => {
     if (!sideDebtor || !sideCreditor || sideDebtor === sideCreditor) {
       setValidationError('Please select two distinct players for the side bet.');
@@ -214,13 +197,13 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
     setSideBets((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  // Submit Match
-  const handleSubmit = (e: React.FormEvent) => {
+  // Submit Current Tournament Match
+  const handleSubmitMatch = (e: React.FormEvent) => {
     e.preventDefault();
 
     const selectedSlots = [a1, a2, b1, b2];
     if (selectedSlots.some((id) => !id)) {
-      setValidationError('Please select players for all 4 slots.');
+      setValidationError('Please ensure all 4 slots have players assigned.');
       return;
     }
 
@@ -232,18 +215,10 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
 
     setValidationError(null);
 
-    // Celebration confetti
-    try {
-      confetti({
-        particleCount: 80,
-        spread: 60,
-        origin: { y: 0.7 },
-        colors: winner === 'teamA' ? ['#a3e635', '#bef264', '#ffffff'] : ['#fb923c', '#fdba74', '#ffffff'],
-      });
-    } catch {
-      // ignore
-    }
+    const sA = scoreA.trim() !== '' ? parseInt(scoreA, 10) : undefined;
+    const sB = scoreB.trim() !== '' ? parseInt(scoreB, 10) : undefined;
 
+    // Record the actual match in the global ledger
     onRecordMatch({
       teamA: { slot1PlayerId: a1, slot2PlayerId: a2 },
       teamB: { slot1PlayerId: b1, slot2PlayerId: b2 },
@@ -252,17 +227,46 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
       slot1Stake: useIndividualStakes ? slot1Stake : baseStake,
       slot2Stake: useIndividualStakes ? slot2Stake : baseStake,
       mode,
-      scoreA: scoreA.trim() !== '' ? parseInt(scoreA, 10) : undefined,
-      scoreB: scoreB.trim() !== '' ? parseInt(scoreB, 10) : undefined,
+      scoreA: sA,
+      scoreB: sB,
       notes: notes.trim() || undefined,
       sideBets: sideBets.length > 0 ? sideBets : undefined,
     });
 
-    // Reset optional fields
-    setScoreA('');
-    setScoreB('');
-    setNotes('');
-    setSideBets([]);
+    // Advance tournament series
+    if (series) {
+      const advanced = advanceTournamentSeries(series, winner, sA, sB, chosenLoserId);
+      setSeries(advanced);
+
+      // Check if series completed
+      if (advanced.isCompleted) {
+        try {
+          confetti({
+            particleCount: 150,
+            spread: 90,
+            origin: { y: 0.6 },
+            colors: ['#a3e635', '#fb923c', '#ffd700', '#ffffff'],
+          });
+        } catch {
+          // ignore
+        }
+      } else {
+        // Move focus to next match
+        const nextIdx = advanced.currentMatchIndex;
+        setFocusedMatchIndex(nextIdx);
+        const nextMatch = advanced.matches.find((m) => m.matchIndex === nextIdx);
+        if (nextMatch) {
+          setA1(nextMatch.teamA.slot1PlayerId);
+          setA2(nextMatch.teamA.slot2PlayerId);
+          setB1(nextMatch.teamB.slot1PlayerId);
+          setB2(nextMatch.teamB.slot2PlayerId);
+          setWinner('teamA');
+          setScoreA('');
+          setScoreB('');
+          setSideBets([]);
+        }
+      }
+    }
   };
 
   const a1Player = getPlayer(a1);
@@ -270,18 +274,17 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
   const b1Player = getPlayer(b1);
   const b2Player = getPlayer(b2);
 
+  const currentMatch = series?.matches.find((m) => m.matchIndex === focusedMatchIndex);
+
   return (
     <div className="max-w-xl mx-auto px-4 py-4 pb-24 md:pb-8">
-      {/* 1. Session Attendance Selector (Select 5, 6, 7 or 8 players) */}
+      {/* 1. Attendance Selector */}
       <div className="bg-[#111f1a] border border-court-700 rounded-2xl p-3.5 mb-4 shadow-lg">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4 text-gator-lime" />
             <span className="text-xs font-bold text-white uppercase tracking-wider">
-              Today's Session Attendance
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-court-800 border border-court-700 text-gator-lime text-[11px] font-black">
-              {sessionPlayers.length} Present
+              Session Attendance ({sessionPlayers.length} Present)
             </span>
           </div>
 
@@ -304,7 +307,6 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
           </div>
         </div>
 
-        {/* Player attendance chips */}
         <div className="flex flex-wrap gap-1.5">
           {activePlayers.map((p) => {
             const isSelected = selectedSessionPlayerIds.includes(p.id);
@@ -319,7 +321,6 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                     ? 'bg-gator-lime text-black font-extrabold shadow-sm'
                     : 'bg-[#0b1410] text-slate-400 border border-court-750 hover:border-court-600'
                 }`}
-                title={isManju ? 'Manju (rarely comes, click to toggle)' : undefined}
               >
                 {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                 <span>{p.name}</span>
@@ -334,176 +335,177 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         </div>
       </div>
 
-      {/* 2. PROMINENT SECTION: DISTRIBUTED SHUFFLED TEAMS (Directly Above Court) */}
-      <div className="bg-[#111f1a] border-2 border-court-600 rounded-2xl p-4 mb-4 shadow-xl">
-        <div className="flex items-center justify-between mb-3 border-b border-court-700/80 pb-2.5">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-gator-lime/20 text-gator-lime flex items-center justify-center font-black">
-              <Sparkles className="w-4 h-4" />
+      {/* 2. TOURNAMENT SERIES PROGRESSION & BRACKET HEADER */}
+      {series && (
+        <div className="bg-[#111f1a] border-2 border-court-600 rounded-2xl p-4 mb-4 shadow-xl">
+          <div className="flex items-center justify-between mb-3 border-b border-court-700/80 pb-2.5">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-black">
+                <Trophy className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-extrabold text-white tracking-wide">
+                    Tournament Series #{series.seriesNumber}
+                  </h2>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-bold border border-amber-400/30">
+                    {series.totalPlayers} Players • {series.matches.length} Matches
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  {series.format === '7_players_odd_series' && 'Round 1 ➔ Semi-Final (Odd Rule) ➔ Grand Final 🏆'}
+                  {series.format === '6_players_semi_final' && 'Semi-Final ➔ Grand Final 🏆'}
+                  {series.format === '8_players_bracket' && 'Semi 1 & Semi 2 ➔ Grand Final 🏆'}
+                  {series.format === '4_players_final' && 'Direct Grand Final 🏆'}
+                  {series.format === '5_players_series' && 'Semi-Final ➔ Grand Final 🏆'}
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-sm font-extrabold text-white tracking-wide">
-                Distributed Shuffled Teams
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                Randomized from {sessionPlayers.length || activePlayers.length} active players
+
+            {/* Re-Shuffle / Start New Series Button */}
+            <button
+              type="button"
+              onClick={() => {
+                setSeriesNumber((prev) => prev + 1);
+                startNewSeries();
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-court-800 hover:bg-court-750 border border-court-600 text-gator-lime text-xs font-bold shadow-sm transition-all min-h-[40px] active:scale-95"
+              title="Shuffle teams and start a new tournament series"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
+              <span>Shuffle Series</span>
+            </button>
+          </div>
+
+          {/* Tournament Champion Banner if Series Completed */}
+          {series.isCompleted && series.championTeam && (
+            <div className="bg-gradient-to-r from-amber-500/20 via-gator-lime/20 to-amber-500/20 border-2 border-amber-400/60 rounded-xl p-3.5 mb-3 text-center shadow-lg animate-in fade-in zoom-in-95 duration-300">
+              <div className="inline-flex items-center justify-center gap-1.5 text-amber-400 font-black text-sm uppercase tracking-wider mb-1">
+                <Crown className="w-5 h-5 text-amber-400" />
+                <span>Tournament Series #{series.seriesNumber} Champions</span>
+                <Crown className="w-5 h-5 text-amber-400" />
+              </div>
+              <div className="text-lg font-black text-white">
+                🏆 {getPlayer(series.championTeam[0])?.name} &amp; {getPlayer(series.championTeam[1])?.name} 🏆
+              </div>
+              <p className="text-xs text-slate-300 mt-1">
+                Series completed! All matches logged. Ready for the next tournament showdown?
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSeriesNumber((prev) => prev + 1);
+                  startNewSeries();
+                }}
+                className="mt-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs shadow-md transition-all active:scale-95"
+              >
+                Start Series #{series.seriesNumber + 1} (Re-Shuffle) 🏸
+              </button>
             </div>
-          </div>
+          )}
 
-          {/* Shuffle All Button */}
-          <button
-            type="button"
-            onClick={performShuffle}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-gator-lime to-emerald-400 text-black font-black text-xs shadow-lime-glow hover:brightness-105 active:scale-95 transition-all min-h-[40px]"
-          >
-            <RotateCw className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>Re-Shuffle All</span>
-          </button>
-        </div>
+          {/* Series Matches Progression Grid */}
+          <div className="space-y-2">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+              Series Matches Progression
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {series.matches.map((m) => {
+                const isFocused = focusedMatchIndex === m.matchIndex;
+                const isLive = series.currentMatchIndex === m.matchIndex && !m.isCompleted;
+                const a1Name = getPlayer(m.teamA.slot1PlayerId)?.name || 'TBD';
+                const a2Name = getPlayer(m.teamA.slot2PlayerId)?.name || 'TBD';
+                const b1Name = getPlayer(m.teamB.slot1PlayerId)?.name || 'TBD';
+                const b2Name = getPlayer(m.teamB.slot2PlayerId)?.name || 'TBD';
 
-        {/* Distributed Teams Grid (A, B, C, and D / Single Player) */}
-        {distribution && (
-          <div className="space-y-2.5">
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              {/* Team A Card */}
-              <div className="bg-[#0b1410] border border-gator-lime/40 p-2.5 rounded-xl relative overflow-hidden">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10px] font-black uppercase text-gator-lime flex items-center gap-1">
-                    🏸 Team A
-                  </span>
-                  <span className="text-[9px] px-1.5 py-0.2 bg-gator-lime/20 text-gator-lime rounded font-mono font-bold">
-                    Match 1
-                  </span>
-                </div>
-                <div className="font-extrabold text-white text-xs truncate">
-                  {getPlayer(distribution.teamA[0])?.name} &amp; {getPlayer(distribution.teamA[1])?.name}
-                </div>
-              </div>
-
-              {/* Team B Card */}
-              <div className="bg-[#0b1410] border border-gator-orange/40 p-2.5 rounded-xl relative overflow-hidden">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10px] font-black uppercase text-gator-orange flex items-center gap-1">
-                    🏸 Team B
-                  </span>
-                  <span className="text-[9px] px-1.5 py-0.2 bg-gator-orange/20 text-gator-orange rounded font-mono font-bold">
-                    Match 1
-                  </span>
-                </div>
-                <div className="font-extrabold text-white text-xs truncate">
-                  {getPlayer(distribution.teamB[0])?.name} &amp; {getPlayer(distribution.teamB[1])?.name}
-                </div>
-              </div>
-
-              {/* Team C Card (if >= 6 players) */}
-              {distribution.teamC && (
-                <div className="bg-[#0b1410] border border-sky-500/40 p-2.5 rounded-xl relative overflow-hidden">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-[10px] font-black uppercase text-sky-400 flex items-center gap-1">
-                      🏸 Team C
-                    </span>
-                    <span className="text-[9px] px-1.5 py-0.2 bg-sky-500/20 text-sky-300 rounded font-mono font-bold">
-                      Match 2
-                    </span>
-                  </div>
-                  <div className="font-extrabold text-white text-xs truncate">
-                    {getPlayer(distribution.teamC[0])?.name} &amp; {getPlayer(distribution.teamC[1])?.name}
-                  </div>
-                </div>
-              )}
-
-              {/* Single Player D (Odd Player if 7 or 5 players) */}
-              {distribution.singlePlayerD && (
-                <div className="bg-[#0b1410] border-2 border-amber-500/50 p-2.5 rounded-xl relative overflow-hidden shadow-sm">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-[10px] font-black uppercase text-amber-400 flex items-center gap-1">
-                      🪑 Single Player (Odd)
-                    </span>
-                    <span className="text-[9px] px-1.5 py-0.2 bg-amber-500/20 text-amber-300 rounded font-mono font-bold">
-                      Next Up
-                    </span>
-                  </div>
-                  <div className="font-black text-amber-300 text-xs truncate flex items-center gap-1">
-                    <UserCheck className="w-3.5 h-3.5 text-amber-400" />
-                    <span>{getPlayer(distribution.singlePlayerD)?.name} (Resting)</span>
-                  </div>
-                </div>
-              )}
-
-              {/* Team D (if 8 players) */}
-              {distribution.teamD && (
-                <div className="bg-[#0b1410] border border-purple-500/40 p-2.5 rounded-xl relative overflow-hidden">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-[10px] font-black uppercase text-purple-400 flex items-center gap-1">
-                      🏸 Team D
-                    </span>
-                    <span className="text-[9px] px-1.5 py-0.2 bg-purple-500/20 text-purple-300 rounded font-mono font-bold">
-                      Match 2
-                    </span>
-                  </div>
-                  <div className="font-extrabold text-white text-xs truncate">
-                    {getPlayer(distribution.teamD[0])?.name} &amp; {getPlayer(distribution.teamD[1])?.name}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Quick Match Loading Bar */}
-            <div className="pt-2 border-t border-court-800 space-y-2">
-              <div className="flex items-center gap-2">
-                {/* Button: Load Match 1 */}
-                <button
-                  type="button"
-                  onClick={handleLoadMatch1}
-                  className="flex-1 py-2 px-3 rounded-xl bg-court-800 hover:bg-court-750 border border-court-600 text-slate-200 hover:text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all min-h-[40px] active:scale-95"
-                >
-                  <Trophy className="w-3.5 h-3.5 text-gator-lime" />
-                  <span>Load Match 1 (Team A vs Team B)</span>
-                </button>
-
-                {/* Button: Load Match 2 for 8 Players */}
-                {distribution.teamD && (
+                return (
                   <button
+                    key={m.matchIndex}
                     type="button"
-                    onClick={handleLoadMatch2EightPlayers}
-                    className="flex-1 py-2 px-3 rounded-xl bg-court-800 hover:bg-court-750 border border-court-600 text-slate-200 hover:text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all min-h-[40px] active:scale-95"
+                    onClick={() => switchFocusedMatch(m.matchIndex)}
+                    className={`p-2.5 rounded-xl border text-left transition-all relative overflow-hidden ${
+                      isFocused
+                        ? 'border-gator-lime bg-[#162923] shadow-lime-glow ring-1 ring-gator-lime'
+                        : m.isCompleted
+                        ? 'border-court-700 bg-[#0b1410] opacity-80'
+                        : isLive
+                        ? 'border-amber-400/60 bg-[#162119]'
+                        : 'border-court-750 bg-[#0b1410] opacity-60'
+                    }`}
                   >
-                    <Trophy className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Load Match 2 (Team C vs Team D)</span>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-[10px] font-extrabold text-slate-300 truncate">
+                        {m.stageName}
+                      </span>
+                      {m.isCompleted ? (
+                        <span className="text-[9px] px-1.5 py-0.2 rounded bg-gator-lime/20 text-gator-lime font-black">
+                          DONE ✓
+                        </span>
+                      ) : isLive ? (
+                        <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-400/20 text-amber-300 font-black animate-pulse">
+                          LIVE 🏸
+                        </span>
+                      ) : (
+                        <span className="text-[9px] px-1.5 py-0.2 rounded bg-court-800 text-slate-400 font-mono">
+                          UP NEXT
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="text-[11px] font-bold text-white truncate">
+                      {a1Name} &amp; {a2Name}
+                    </div>
+                    <div className="text-[10px] text-slate-400 flex items-center justify-between">
+                      <span>vs {b1Name} &amp; {b2Name}</span>
+                      {m.scoreA !== undefined && m.scoreB !== undefined && (
+                        <span className="font-mono font-bold text-amber-300">
+                          {m.scoreA}-{m.scoreB}
+                        </span>
+                      )}
+                    </div>
                   </button>
-                )}
-              </div>
-
-              {/* 7-Player Odd Rule Quick Match 2 Loader */}
-              {distribution.singlePlayerD && distribution.teamC && (
-                <div className="bg-[#0b1410] border border-amber-500/30 p-2.5 rounded-xl">
-                  <div className="flex items-center justify-between text-[11px] text-amber-300 font-bold mb-1.5">
-                    <span>
-                      Match 2: Team C vs (Odd Player {getPlayer(distribution.singlePlayerD)?.name} + 1 Loser)
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-normal">Pick Loser to pair:</span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {/* Pair with Team B Slot 1 or Slot 2 */}
-                    {[distribution.teamB[0], distribution.teamB[1], distribution.teamA[0], distribution.teamA[1]].slice(0, 4).map((pid) => (
-                      <button
-                        key={pid}
-                        type="button"
-                        onClick={() => handleLoadOddMatch2(pid)}
-                        className="p-1.5 rounded-lg bg-court-800 hover:bg-court-700 border border-court-700 text-[11px] font-bold text-slate-200 text-center hover:border-amber-400 transition-all truncate"
-                      >
-                        Pair with {getPlayer(pid)?.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+                );
+              })}
             </div>
           </div>
-        )}
-      </div>
+
+          {/* 7-Player Special: Loser Selection Prompt for Match 2 */}
+          {series.format === '7_players_odd_series' && match1?.isCompleted && series.currentMatchIndex === 2 && (
+            <div className="mt-3 pt-3 border-t border-court-700/80 bg-[#0b1410] p-3 rounded-xl border border-amber-500/40">
+              <div className="flex items-center justify-between text-xs font-bold text-amber-300 mb-1.5">
+                <span>Semi-Final Setup: Pair Odd Player with Match 1 Loser</span>
+                <span className="text-[10px] text-slate-400">Odd Player: {getPlayer(series.teamsDistributed.singlePlayerD)?.name}</span>
+              </div>
+              <p className="text-[11px] text-slate-300 mb-2">
+                Which player from the losing team pairs with <strong className="text-amber-400">{getPlayer(series.teamsDistributed.singlePlayerD)?.name}</strong> for Match 2?
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {m1Losers.map((loserId) => {
+                  const isSelected = chosenLoserId === loserId;
+                  return (
+                    <button
+                      key={loserId}
+                      type="button"
+                      onClick={() => {
+                        setChosenLoserId(loserId);
+                        // Update Slot B2 with chosen loser
+                        setB2(loserId);
+                      }}
+                      className={`p-2 rounded-lg text-xs font-bold transition-all border ${
+                        isSelected
+                          ? 'bg-amber-400 text-black border-amber-400 font-black shadow-sm'
+                          : 'bg-court-800 text-slate-200 border-court-600 hover:border-court-500'
+                      }`}
+                    >
+                      Pair {getPlayer(loserId)?.name} + {getPlayer(series.teamsDistributed.singlePlayerD)?.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {validationError && (
         <div className="mb-4 p-3 rounded-xl bg-red-950/80 border border-red-500/50 text-red-200 text-xs font-medium flex items-center gap-2">
@@ -512,21 +514,17 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         </div>
       )}
 
-      {/* 3. COURT VISUALIZER & MATCH INPUTS */}
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Active Match Banner */}
+      {/* 3. CURRENT MATCH FORM ON COURT */}
+      <form onSubmit={handleSubmitMatch} className="space-y-4">
+        {/* Match Header Indicator */}
         <div className="flex items-center justify-between px-1">
           <span className="text-xs font-bold text-gator-lime flex items-center gap-1.5">
             <Zap className="w-4 h-4" />
-            <span>Currently on Court: {activeMatchLabel}</span>
+            <span>Currently on Court: {currentMatch?.stageName || 'Active Match'}</span>
           </span>
-          <button
-            type="button"
-            onClick={performShuffle}
-            className="text-[11px] text-slate-400 hover:text-white flex items-center gap-1"
-          >
-            <Shuffle className="w-3 h-3" /> Quick Shuffle
-          </button>
+          <span className="text-[11px] text-slate-400 font-mono">
+            Match {focusedMatchIndex} of {series?.matches.length || 1}
+          </span>
         </div>
 
         {/* Badminton Court Visualizer Container */}
@@ -695,7 +693,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
           </div>
         </div>
 
-        {/* Stake Controls & Raised / Individual Stakes */}
+        {/* Stake Controls */}
         <div className="bg-[#111f1a] border border-court-700 rounded-xl p-3 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
@@ -703,7 +701,6 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               <span className="text-xs font-bold text-white">Gatorade Stakes</span>
             </div>
 
-            {/* Toggle Individual vs Uniform Stakes */}
             <div className="flex items-center gap-1 bg-[#0b1410] p-0.5 rounded-lg border border-court-750">
               <button
                 type="button"
@@ -731,7 +728,6 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
           </div>
 
           {!useIndividualStakes ? (
-            /* Uniform Stake Stepper */
             <div className="flex items-center justify-between bg-[#0b1410] p-2 rounded-xl border border-court-750">
               <span className="text-xs text-slate-300 font-medium">Base Stake per Player</span>
               <div className="flex items-center gap-2">
@@ -757,9 +753,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               </div>
             </div>
           ) : (
-            /* Individual Stakes per Matchup */
             <div className="space-y-2">
-              {/* Slot 1 Matchup Stake */}
               <div className="flex items-center justify-between bg-[#0b1410] p-2 rounded-xl border border-court-750">
                 <div>
                   <span className="text-xs font-bold text-white block">
@@ -788,7 +782,6 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 </div>
               </div>
 
-              {/* Slot 2 Matchup Stake */}
               <div className="flex items-center justify-between bg-[#0b1410] p-2 rounded-xl border border-court-750">
                 <div>
                   <span className="text-xs font-bold text-white block">
@@ -872,7 +865,6 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               </button>
             </div>
 
-            {/* List of active side bets */}
             {sideBets.map((sb, idx) => (
               <div
                 key={idx}
@@ -894,14 +886,11 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               </div>
             ))}
 
-            {/* Form to add a side bet */}
             {showAddSideBet && (
               <div className="bg-[#0b1410] p-3 rounded-xl border border-court-700 space-y-2 mt-2">
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 block mb-1">
-                      Debtor (Payer)
-                    </label>
+                    <label className="text-[10px] font-bold text-slate-400 block mb-1">Debtor (Payer)</label>
                     <select
                       value={sideDebtor}
                       onChange={(e) => setSideDebtor(e.target.value)}
@@ -909,16 +898,12 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                     >
                       <option value="">Select Debtor</option>
                       {[a1, a2, b1, b2].filter(Boolean).map((id) => (
-                        <option key={id} value={id}>
-                          {getPlayer(id)?.name}
-                        </option>
+                        <option key={id} value={id}>{getPlayer(id)?.name}</option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 block mb-1">
-                      Creditor (Receiver)
-                    </label>
+                    <label className="text-[10px] font-bold text-slate-400 block mb-1">Creditor (Receiver)</label>
                     <select
                       value={sideCreditor}
                       onChange={(e) => setSideCreditor(e.target.value)}
@@ -926,9 +911,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                     >
                       <option value="">Select Creditor</option>
                       {[a1, a2, b1, b2].filter(Boolean).map((id) => (
-                        <option key={id} value={id} disabled={id === sideDebtor}>
-                          {getPlayer(id)?.name}
-                        </option>
+                        <option key={id} value={id} disabled={id === sideDebtor}>{getPlayer(id)?.name}</option>
                       ))}
                     </select>
                   </div>
@@ -974,9 +957,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         <div className="bg-[#111f1a] border border-court-700 rounded-xl p-3 space-y-2.5">
           <div className="flex items-center gap-3">
             <div className="flex-1">
-              <label className="block text-[10px] font-bold text-slate-400 mb-1">
-                Score (Team A)
-              </label>
+              <label className="block text-[10px] font-bold text-slate-400 mb-1">Score (Team A)</label>
               <input
                 type="number"
                 min="0"
@@ -989,9 +970,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
             </div>
             <span className="text-slate-500 font-bold mt-4">:</span>
             <div className="flex-1">
-              <label className="block text-[10px] font-bold text-slate-400 mb-1">
-                Score (Team B)
-              </label>
+              <label className="block text-[10px] font-bold text-slate-400 mb-1">Score (Team B)</label>
               <input
                 type="number"
                 min="0"
@@ -1009,7 +988,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Match notes (e.g. Deuce thriller at smash point)"
+              placeholder="Match notes (e.g. Final decider smash point)"
               className="w-full bg-[#0b1410] border border-court-600 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-court-500 min-h-[44px]"
             />
           </div>
@@ -1055,7 +1034,11 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
           className="w-full py-4 px-6 rounded-xl bg-gradient-to-r from-gator-lime via-lime-400 to-emerald-400 text-black font-black text-sm uppercase tracking-wider shadow-lime-glow hover:brightness-105 active:scale-98 transition-all flex items-center justify-center gap-2 min-h-[52px]"
         >
           <Zap className="w-5 h-5 stroke-[2.5]" />
-          <span>Record Match &amp; Generate Bets</span>
+          <span>
+            {currentMatch?.matchIndex === (series?.matches.length || 1)
+              ? 'Record Match & Crown Champions 🏆'
+              : `Record Match ${currentMatch?.matchIndex} & Advance Series`}
+          </span>
         </button>
 
         {/* Helper link to roster management */}

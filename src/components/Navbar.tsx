@@ -55,19 +55,23 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-[#0b1410]/95 backdrop-blur-md border-b border-court-700/80 px-4 py-3">
+      <header className="sticky top-0 z-40 bg-[#0b1410]/90 backdrop-blur-md border-b border-court-700/80 px-4 py-2.5">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           {/* Logo & Brand */}
           <div 
             onClick={() => setActiveTab('match')}
             className="flex items-center gap-2.5 cursor-pointer group"
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-gator-lime to-emerald-500 flex items-center justify-center text-black font-black shadow-lime-glow group-hover:scale-105 transition-transform">
-              <Wine className="w-5 h-5 stroke-[2.5]" />
+            <div className="w-10 h-10 rounded-xl overflow-hidden bg-black/80 border border-white/10 flex items-center justify-center p-0.5 shadow-md group-hover:scale-105 transition-transform">
+              <img 
+                src="/favicon.png" 
+                alt="Betminton Logo" 
+                className="w-full h-full object-contain rounded-lg" 
+              />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-extrabold tracking-tight text-white text-base">Shuttle</span>
+                <span className="font-black tracking-tight text-white text-base">Betminton</span>
                 <span className="text-gator-lime font-black text-base">&amp;</span>
                 <span className="font-extrabold tracking-tight text-gator-orange text-base">Gatorade</span>
               </div>
