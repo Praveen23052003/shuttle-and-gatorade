@@ -305,83 +305,74 @@ export function App() {
   };
 
   return (
-    <div className="aura-bg min-h-screen text-slate-100 flex flex-col font-sans selection:bg-gator-lime selection:text-black">
-      {/* Lavender Haze - Layered Aura Gradient Blends */}
-      <div className="aura-layer-1" aria-hidden="true" />
-      <div className="aura-layer-2" aria-hidden="true" />
-      <div className="aura-layer-3" aria-hidden="true" />
-      <div className="aura-layer-4" aria-hidden="true" />
+    <div className="min-h-screen bg-[#0b1410] text-slate-100 flex flex-col font-sans selection:bg-gator-lime selection:text-black">
+      {/* Toast Notifications */}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
-      {/* Content wrapper sitting above absolute gradient layers */}
-      <div className="relative z-10 flex-1 flex flex-col">
-        {/* Toast Notifications */}
-        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      {/* Navigation Header & Mobile Bottom Bar */}
+      <Navbar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        pendingDebtsCount={netDebts.length}
+        totalDebtsAmount={totalDebtsAmount}
+      />
 
-        {/* Navigation Header & Mobile Bottom Bar */}
-        <Navbar
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          pendingDebtsCount={netDebts.length}
-          totalDebtsAmount={totalDebtsAmount}
-        />
+      {/* Main Content Area */}
+      <main className="flex-1 w-full max-w-5xl mx-auto px-2 sm:px-4 py-2 pb-24 md:pb-8">
+        {activeTab === 'match' && (
+          <MatchSetup
+            players={state.players}
+            selectedSessionPlayerIds={sessionPlayerIds}
+            onToggleSessionPlayer={handleToggleSessionPlayer}
+            onSelectAllSessionPlayers={handleSelectAllSessionPlayers}
+            onClearSessionPlayers={handleClearSessionPlayers}
+            onRecordMatch={handleRecordMatch}
+            onOpenRoster={() => setShowRosterModal(true)}
+          />
+        )}
 
-        {/* Main Content Area */}
-        <main className="flex-1 w-full max-w-5xl mx-auto px-2 sm:px-4 py-2 pb-24 md:pb-8">
-          {activeTab === 'match' && (
-            <MatchSetup
-              players={state.players}
-              selectedSessionPlayerIds={sessionPlayerIds}
-              onToggleSessionPlayer={handleToggleSessionPlayer}
-              onSelectAllSessionPlayers={handleSelectAllSessionPlayers}
-              onClearSessionPlayers={handleClearSessionPlayers}
-              onRecordMatch={handleRecordMatch}
-              onOpenRoster={() => setShowRosterModal(true)}
-            />
-          )}
+        {activeTab === 'ledger' && (
+          <PairwiseLedger
+            debts={netDebts}
+            onOpenSettleModal={(debt) => setSelectedDebtForSettle(debt)}
+            onQuickSettleOne={handleQuickSettleOne}
+            onOpenCustomBetModal={() => setShowCustomBetModal(true)}
+          />
+        )}
 
-          {activeTab === 'ledger' && (
-            <PairwiseLedger
-              debts={netDebts}
-              onOpenSettleModal={(debt) => setSelectedDebtForSettle(debt)}
-              onQuickSettleOne={handleQuickSettleOne}
-              onOpenCustomBetModal={() => setShowCustomBetModal(true)}
-            />
-          )}
+        {activeTab === 'board' && (
+          <Leaderboard
+            playerStats={playerStats}
+            players={state.players}
+            selectedSessionPlayerIds={sessionPlayerIds}
+            customCourtFee={state.customCourtFee}
+            onUpdateCustomCourtFee={(fee) => {
+              setState((prev) => ({ ...prev, customCourtFee: fee }));
+              addToast(`Court fee set to ₹${fee} (split among ${sessionPlayerIds.length} players)`, 'info');
+            }}
+            onAddPlayer={handleAddPlayer}
+            onArchivePlayer={handleArchivePlayer}
+          />
+        )}
 
-          {activeTab === 'board' && (
-            <Leaderboard
-              playerStats={playerStats}
-              players={state.players}
-              selectedSessionPlayerIds={sessionPlayerIds}
-              customCourtFee={state.customCourtFee}
-              onUpdateCustomCourtFee={(fee) => {
-                setState((prev) => ({ ...prev, customCourtFee: fee }));
-                addToast(`Court fee set to ₹${fee} (split among ${sessionPlayerIds.length} players)`, 'info');
-              }}
-              onAddPlayer={handleAddPlayer}
-              onArchivePlayer={handleArchivePlayer}
-            />
-          )}
+        {activeTab === 'history' && (
+          <MatchHistory
+            matches={state.matches}
+            players={state.players}
+            onUndoLastMatch={handleUndoLastMatch}
+          />
+        )}
 
-          {activeTab === 'history' && (
-            <MatchHistory
-              matches={state.matches}
-              players={state.players}
-              onUndoLastMatch={handleUndoLastMatch}
-            />
-          )}
-
-          {activeTab === 'backup' && (
-            <BackupManager
-              state={state}
-              onRestoreState={handleRestoreState}
-              onClearSettledHistory={handleClearSettledHistory}
-              onResetAllData={handleResetAllData}
-              onShowToast={addToast}
-            />
-          )}
-        </main>
-      </div>
+        {activeTab === 'backup' && (
+          <BackupManager
+            state={state}
+            onRestoreState={handleRestoreState}
+            onClearSettledHistory={handleClearSettledHistory}
+            onResetAllData={handleResetAllData}
+            onShowToast={addToast}
+          />
+        )}
+      </main>
 
       {/* Settle Modal */}
       <SettleModal
