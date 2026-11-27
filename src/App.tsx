@@ -344,6 +344,12 @@ export function App() {
           <Leaderboard
             playerStats={playerStats}
             players={state.players}
+            selectedSessionPlayerIds={sessionPlayerIds}
+            customCourtFee={state.customCourtFee}
+            onUpdateCustomCourtFee={(fee) => {
+              setState((prev) => ({ ...prev, customCourtFee: fee }));
+              addToast(`Court fee set to ₹${fee} (split among ${sessionPlayerIds.length} players)`, 'info');
+            }}
             onAddPlayer={handleAddPlayer}
             onArchivePlayer={handleArchivePlayer}
           />

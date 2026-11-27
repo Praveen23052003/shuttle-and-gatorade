@@ -1,4 +1,14 @@
-import type { AppState, DebtRecord, Match, PairwiseDebt, Player, PlayerStats, Settlement, SevenPlayerRotation } from '../types';
+import type { 
+  AppState, 
+  DebtRecord, 
+  Match, 
+  PairwiseDebt, 
+  Player, 
+  PlayerPaymentBreakdown, 
+  PlayerStats, 
+  Settlement, 
+  SevenPlayerRotation 
+} from '../types';
 
 export const INITIAL_PLAYER_NAMES = [
   'Praveen',
@@ -12,6 +22,64 @@ export const INITIAL_PLAYER_NAMES = [
 ];
 
 export const STORAGE_KEY = 'shuttle_gatorade_v1';
+export const GATORADE_PRICE_RS = 20;
+
+/**
+ * Court pricing rule:
+ * Monday to Thursday (Weekdays): ₹300 total
+ * Friday to Sunday (Weekends): ₹350 total
+ */
+export function getDefaultCourtFee(date: Date = new Date()): {
+  dayName: string;
+  isWeekend: boolean;
+  defaultFee: number;
+} {
+  const day = date.getDay(); // 0 is Sun, 1 is Mon, ..., 5 is Fri, 6 is Sat
+  const isWeekend = day === 0 || day === 5 || day === 6; // Friday to Sunday
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  return {
+    dayName: dayNames[day],
+    isWeekend,
+    defaultFee: isWeekend ? 350 : 300,
+  };
+}
+
+/**
+ * Computes individual player financial breakdowns:
+ * - Court money: (Total court fee / present players)
+ * - Gatorade money: (Gatorades owed * ₹20)
+ * - Total amount to pay: (Court money + Gatorade money)
+ */
+export function computePlayerPaymentBreakdowns(
+  playerStats: PlayerStats[],
+  sessionPlayerIds: string[],
+  courtFee: number
+): PlayerPaymentBreakdown[] {
+  const presentCount = sessionPlayerIds.length > 0 ? sessionPlayerIds.length : 1;
+  const courtPerPerson = Math.round((courtFee / presentCount) * 10) / 10;
+
+  return playerStats.map((stat) => {
+    const isPresent = sessionPlayerIds.includes(stat.playerId);
+    const courtMoney = isPresent ? courtPerPerson : 0;
+    const gatoradeMoneyToPay = stat.toGive * GATORADE_PRICE_RS;
+    const gatoradeMoneyToReceive = stat.toReceive * GATORADE_PRICE_RS;
+    const totalToPay = Math.round((courtMoney + gatoradeMoneyToPay) * 10) / 10;
+    const netTotal = Math.round((courtMoney + (stat.toGive - stat.toReceive) * GATORADE_PRICE_RS) * 10) / 10;
+
+    return {
+      playerId: stat.playerId,
+      name: stat.name,
+      isPresent,
+      courtMoney,
+      gatoradeBottlesOwed: stat.toGive,
+      gatoradeBottlesReceivable: stat.toReceive,
+      gatoradeMoneyToPay,
+      gatoradeMoneyToReceive,
+      totalToPay,
+      netTotal,
+    };
+  });
+}
 
 export function createInitialState(): AppState {
   const timestamp = Date.now();
@@ -370,7 +438,30 @@ export function generateNotepadBackup(state: AppState): string {
   });
   text += `\n`;
 
-  text += `[3] RECENT MATCHES LOG (LATEST FIRST)\n`;
+  const courtInfo = getDefaultCourtFee();
+  const effectiveCourtFee = state.customCourtFee !== undefined ? state.customCourtFee : courtInfo.defaultFee;
+  const sessionPlayerIds = state.selectedSessionPlayerIds || players.filter((p) => !p.archived).map((p) => p.id);
+  const paymentBreakdowns = computePlayerPaymentBreakdowns(playerStats, sessionPlayerIds, effectiveCourtFee);
+  const presentCount = sessionPlayerIds.length || 1;
+  const courtShare = Math.round((effectiveCourtFee / presentCount) * 10) / 10;
+
+  text += `[3] SESSION BILLING & PAYMENT BREAKDOWN\n`;
+  text += `----------------------------------------------------------------------\n`;
+  text += `  Day: ${courtInfo.dayName} (${courtInfo.isWeekend ? 'Weekend: ₹350' : 'Weekday: ₹300'})\n`;
+  text += `  Court Fee: ₹${effectiveCourtFee} / ${presentCount} players = ₹${courtShare} each\n`;
+  text += `  Gatorade Price: ₹${GATORADE_PRICE_RS} / bottle\n\n`;
+  text += `  Player         Court Money  Gatorade Money  Total To Pay\n`;
+  text += `  -------------  -----------  --------------  ------------\n`;
+  paymentBreakdowns.forEach((pb) => {
+    const name = pb.name.padEnd(13);
+    const court = `₹${pb.courtMoney}`.padEnd(11);
+    const gator = `₹${pb.gatoradeMoneyToPay}`.padEnd(14);
+    const total = `₹${pb.totalToPay}`;
+    text += `  ${name}  ${court}  ${gator}  ${total}\n`;
+  });
+  text += `\n`;
+
+  text += `[4] RECENT MATCHES LOG (LATEST FIRST)\n`;
   text += `----------------------------------------------------------------------\n`;
   if (matches.length === 0) {
     text += `  No matches logged yet.\n`;
@@ -418,9 +509,17 @@ export function generateNotepadBackup(state: AppState): string {
  * Format message for WhatsApp sharing
  */
 export function formatWhatsAppSummary(state: AppState): string {
-  const { players, matches, settlements } = state;
+  const { players, matches, settlements, selectedSessionPlayerIds, customCourtFee } = state;
   const netDebts = computeNetPairwiseDebts(players, matches, settlements);
   const playerStats = computePlayerStats(players, matches, settlements);
+  const sessionPlayerIds = selectedSessionPlayerIds || players.filter((p) => !p.archived).map((p) => p.id);
+  
+  const courtInfo = getDefaultCourtFee();
+  const effectiveCourtFee = customCourtFee !== undefined ? customCourtFee : courtInfo.defaultFee;
+  const paymentBreakdowns = computePlayerPaymentBreakdowns(playerStats, sessionPlayerIds, effectiveCourtFee);
+  const presentCount = sessionPlayerIds.length || 1;
+  const courtShare = Math.round((effectiveCourtFee / presentCount) * 10) / 10;
+
   const dateStr = new Date().toLocaleDateString(undefined, {
     weekday: 'short',
     month: 'short',
@@ -428,8 +527,10 @@ export function formatWhatsAppSummary(state: AppState): string {
   });
 
   let msg = `🏸 *SHUTTLE & GATORADE LEDGER* 🏸\n`;
-  msg += `📅 *Date:* ${dateStr}\n`;
-  msg += `🎮 *Matches:* ${matches.length} | 👥 *Players:* ${players.length}\n\n`;
+  msg += `📅 *Date:* ${dateStr} (${courtInfo.dayName})\n`;
+  msg += `🎮 *Matches:* ${matches.length} | 👥 *Present Players:* ${sessionPlayerIds.length}\n`;
+  msg += `🏟️ *Court Fee:* ₹${effectiveCourtFee} (${courtInfo.isWeekend ? 'Weekend: Fri-Sun' : 'Weekday: Mon-Thu'}) / ${presentCount} = *₹${courtShare} each*\n`;
+  msg += `🍾 *Gatorade Rate:* ₹${GATORADE_PRICE_RS} / bottle\n\n`;
 
   msg += `⚡ *PENDING GATORADE DEBTS:*\n`;
   if (netDebts.length === 0) {
@@ -437,16 +538,28 @@ export function formatWhatsAppSummary(state: AppState): string {
   } else {
     netDebts.forEach((debt) => {
       const bottleEmoji = '🍾'.repeat(Math.min(debt.amount, 5));
-      msg += `• *${debt.debtorName}* owes *${debt.creditorName}*: ${debt.amount} Gatorade${debt.amount > 1 ? 's' : ''} ${bottleEmoji}\n`;
+      const amountInRs = debt.amount * GATORADE_PRICE_RS;
+      msg += `• *${debt.debtorName}* owes *${debt.creditorName}*: ${debt.amount} Gatorade${debt.amount > 1 ? 's' : ''} (₹${amountInRs}) ${bottleEmoji}\n`;
     });
     msg += `\n`;
   }
+
+  msg += `💰 *SESSION BILLING BREAKDOWN (Court + Gatorade):*\n`;
+  paymentBreakdowns.forEach((pb) => {
+    const presentTag = pb.isPresent ? '' : ' _(Away)_';
+    msg += `• *${pb.name}*${presentTag}: Court ₹${pb.courtMoney} + Gatorade ₹${pb.gatoradeMoneyToPay} = *Total: ₹${pb.totalToPay}*`;
+    if (pb.gatoradeMoneyToReceive > 0) {
+      msg += ` _(Gets back ₹${pb.gatoradeMoneyToReceive} from won bets)_`;
+    }
+    msg += `\n`;
+  });
+  msg += `\n`;
 
   msg += `🏆 *PLAYER STANDINGS:*\n`;
   playerStats.forEach((p, idx) => {
     const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '▫️';
     const netSign = p.netBalance > 0 ? `+${p.netBalance}` : `${p.netBalance}`;
-    msg += `${medal} *${p.name}*: Net ${netSign} | ${p.wins}W - ${p.losses}L (${p.winRate}%)\n`;
+    msg += `${medal} *${p.name}*: Net ${netSign} 🍾 | ${p.wins}W - ${p.losses}L (${p.winRate}%)\n`;
   });
 
   msg += `\n_Generated by Shuttle & Gatorade Tracker_`;

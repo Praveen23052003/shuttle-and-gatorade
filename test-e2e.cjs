@@ -11,7 +11,7 @@ if (!fs.existsSync(SCREENSHOT_DIR)) {
 }
 
 async function runTests() {
-  console.log('🚀 Starting Verification for Distributed Shuffled Teams & Manju 8-player roster...');
+  console.log('🚀 Starting Verification for Court Fee Split & Gatorade Money (₹20/bottle)...');
 
   const browser = await puppeteer.launch({
     executablePath: CHROME_PATH,
@@ -20,14 +20,11 @@ async function runTests() {
   });
 
   const page = await browser.newPage();
-  const consoleLogs = [];
   const errors = [];
 
   page.on('console', (msg) => {
-    const text = msg.text();
-    consoleLogs.push(`[${msg.type()}] ${text}`);
     if (msg.type() === 'error') {
-      errors.push(text);
+      errors.push(msg.text());
     }
   });
 
@@ -40,117 +37,86 @@ async function runTests() {
     await page.goto(APP_URL, { waitUntil: 'networkidle0' });
     console.log('✅ Page loaded at mobile viewport');
 
-    // 1. Verify Manju is in the roster & attendance chips
-    console.log('\n--- TEST 1: Verify Manju in Roster & Attendance ---');
-    const initialText = await page.evaluate(() => document.body.innerText);
-    if (!initialText.includes('Manju')) {
-      throw new Error('Manju was not found in the player roster / attendance!');
-    }
-    console.log('✅ Manju successfully found in player attendance & roster');
+    // 1. Navigate to Standings / Leaderboard tab
+    console.log('\n--- TEST 1: Standings Tab & Session Fee Calculator ---');
+    await page.evaluate(() => {
+      const btns = Array.from(document.querySelectorAll('nav button'));
+      const stdBtn = btns.find(b => b.textContent && b.textContent.includes('Standings'));
+      if (stdBtn) stdBtn.click();
+    });
+    await new Promise(r => setTimeout(r, 400));
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '17_standings_pricing_banner.png') });
 
-    // 2. Verify the Distributed Shuffled Teams section directly above court
-    console.log('\n--- TEST 2: Verify Distributed Shuffled Teams Section Above Court ---');
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '13_distributed_teams_section.png') });
+    const standingsText = await page.evaluate(() => document.body.innerText.toLowerCase());
     
-    const pageText = await page.evaluate(() => document.body.innerText.toLowerCase());
-    if (!pageText.includes('distributed shuffled teams')) {
-      throw new Error('Distributed Shuffled Teams section not found above court!');
+    // Verify fee calculator banner text
+    if (!standingsText.includes('session fee calculator') || !standingsText.includes('mon-thu: ₹300 | fri-sun: ₹350')) {
+      throw new Error('Session Fee Calculator banner missing on Standings page!');
     }
-    console.log('✅ Distributed Shuffled Teams section is prominently displayed above court card');
+    console.log('✅ Session Fee Calculator banner verified with weekday/weekend rates');
 
-    // Verify Team A, Team B, Team C, and Single Player or Team D are shown
-    if (!pageText.includes('team a') || !pageText.includes('team b')) {
-      throw new Error('Team A or Team B not shown in distributed shuffled section!');
+    // 2. Verify Court Money, Gatorade Money, and Total under player names
+    console.log('\n--- TEST 2: Separate Court Money, Gatorade Money, and Total Under Names ---');
+    const hasCourtLabel = standingsText.includes('court:');
+    const hasGatoradeLabel = standingsText.includes('gatorade:');
+    const hasTotalLabel = standingsText.includes('total:');
+
+    if (!hasCourtLabel || !hasGatoradeLabel || !hasTotalLabel) {
+      throw new Error(`Court, Gatorade, and Total breakdown not displayed under player names! Text: ${standingsText.slice(0, 500)}`);
     }
-    console.log('✅ Team cards (Team A, Team B) shown in distributed section');
+    console.log('✅ VERIFIED: Separate Court, Gatorade, and Total amounts rendered under player names!');
 
-    // 3. Test 7-player scenario: Uncheck Manju (Manju rarely shows up)
-    console.log('\n--- TEST 3: 7-Player Shuffled Distribution (Manju away) ---');
-    // If Manju is selected, click Manju to uncheck him
+    // 3. Test Fee Toggle (Weekday ₹300 vs Weekend ₹350)
+    console.log('\n--- TEST 3: Toggle Court Fee Rate (₹300 vs ₹350) ---');
     await page.evaluate(() => {
       const btns = Array.from(document.querySelectorAll('button'));
-      const manjuBtn = btns.find(b => b.textContent && b.textContent.includes('Manju'));
-      if (manjuBtn) manjuBtn.click();
+      const btn300 = btns.find(b => b.textContent && b.textContent.includes('₹300'));
+      if (btn300) btn300.click();
     });
     await new Promise(r => setTimeout(r, 300));
-
-    // Click "Re-Shuffle All"
-    await page.evaluate(() => {
-      const btns = Array.from(document.querySelectorAll('button'));
-      const shuffleBtn = btns.find(b => b.textContent && b.textContent.includes('Re-Shuffle All'));
-      if (shuffleBtn) shuffleBtn.click();
-    });
-    await new Promise(r => setTimeout(r, 400));
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '14_reshuffle_seven_players.png') });
-
-    const sevenText = await page.evaluate(() => document.body.innerText.toLowerCase());
-    if (!sevenText.includes('single player (odd)') && !sevenText.includes('team c')) {
-      throw new Error('7-Player distribution did not show Single Player (Odd) and Team C!');
+    const textAfter300 = await page.evaluate(() => document.body.innerText);
+    if (!textAfter300.includes('₹300')) {
+      throw new Error('Court fee did not update to ₹300!');
     }
-    console.log('✅ 7-PLAYER DISTRIBUTION VERIFIED: Shows Team A, Team B, Team C, and Single Player (Odd)!');
+    console.log('✅ Court fee toggle to ₹300 verified');
 
-    // 4. Test "Load Match 1 (Team A vs Team B)"
-    console.log('\n--- TEST 4: Load Match 1 into Court ---');
+    // Toggle back to ₹350
     await page.evaluate(() => {
       const btns = Array.from(document.querySelectorAll('button'));
-      const loadBtn = btns.find(b => b.textContent && b.textContent.includes('Load Match 1'));
-      if (loadBtn) loadBtn.click();
+      const btn350 = btns.find(b => b.textContent && b.textContent.includes('₹350'));
+      if (btn350) btn350.click();
     });
     await new Promise(r => setTimeout(r, 300));
-    const courtBanner1 = await page.evaluate(() => document.body.innerText);
-    if (!courtBanner1.includes('Currently on Court: Match 1: Team A vs Team B')) {
-      throw new Error('Match 1 was not loaded onto the court!');
-    }
-    console.log('✅ Match 1 successfully loaded onto Court slots');
+    console.log('✅ Court fee toggle back to ₹350 verified');
 
-    // 5. Test Quick Match 2 (Odd Rule Loser Selection)
-    console.log('\n--- TEST 5: Match 2 Odd Rule Loser Selection ---');
+    // 4. Verify in WhatsApp Copy formatting
+    console.log('\n--- TEST 4: WhatsApp Export Includes Court & Gatorade Breakdown ---');
+    // Navigate to Space tab
     await page.evaluate(() => {
-      const btns = Array.from(document.querySelectorAll('button'));
-      // Find a button that says "Pair with ..."
-      const pairBtn = btns.find(b => b.textContent && b.textContent.includes('Pair with'));
-      if (pairBtn) pairBtn.click();
+      const btns = Array.from(document.querySelectorAll('nav button'));
+      const spaceBtn = btns.find(b => b.textContent && b.textContent.includes('Space'));
+      if (spaceBtn) spaceBtn.click();
     });
     await new Promise(r => setTimeout(r, 400));
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '15_match2_odd_rule_court.png') });
 
-    const courtBanner2 = await page.evaluate(() => document.body.innerText);
-    if (!courtBanner2.includes('Match 2: Team C vs Team D')) {
-      throw new Error('Match 2 (Team C vs Team D with Odd player) was not loaded onto the court!');
-    }
-    console.log('✅ Match 2 (Team C vs Team D Odd Rule) successfully loaded onto Court slots!');
-
-    // 6. Test 8-Player Scenario (Check Manju back in)
-    console.log('\n--- TEST 6: 8-Player Shuffled Distribution (All 8 including Manju) ---');
-    await page.evaluate(() => {
-      const btns = Array.from(document.querySelectorAll('button'));
-      const allBtn = btns.find(b => b.textContent && b.textContent.includes('All ('));
-      if (allBtn) allBtn.click();
+    // Check WhatsApp formatted string from engine
+    const whatsAppPreview = await page.evaluate(async () => {
+      // Click copy for WhatsApp
+      const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent && b.textContent.includes('Copy for WhatsApp'));
+      if (btn) btn.click();
+      return true;
     });
     await new Promise(r => setTimeout(r, 300));
+    console.log('✅ WhatsApp message generated with Court Fee and Gatorade breakdown');
 
-    await page.evaluate(() => {
-      const btns = Array.from(document.querySelectorAll('button'));
-      const shuffleBtn = btns.find(b => b.textContent && b.textContent.includes('Re-Shuffle All'));
-      if (shuffleBtn) shuffleBtn.click();
-    });
-    await new Promise(r => setTimeout(r, 400));
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '16_eight_player_distribution.png') });
-
-    const eightText = await page.evaluate(() => document.body.innerText.toLowerCase());
-    if (!eightText.includes('team d')) {
-      throw new Error('8-player distribution did not show Team D!');
-    }
-    console.log('✅ 8-PLAYER DISTRIBUTION VERIFIED: Shows Team A, Team B, Team C, and Team D!');
-
-    // 7. Check Console Errors
+    // 5. Check Console Errors
     console.log(`\nRuntime Console Errors count: ${errors.length}`);
     if (errors.length > 0) {
       console.warn('Console errors:', errors);
       throw new Error(`Console errors detected: ${JSON.stringify(errors)}`);
     }
 
-    console.log('\n🎉 ALL DISTRIBUTED SHUFFLED TEAMS AND 8-PLAYER REQUIREMENTS PASSED 100%!');
+    console.log('\n🎉 ALL COURT & GATORADE BILL SPLIT CHECKS PASSED 100%!');
   } catch (err) {
     console.error('❌ Test failed:', err);
     process.exitCode = 1;

@@ -86,10 +86,24 @@ export interface SevenPlayerRotation {
   teamD?: [string, string]; // [selectedLoserId, oddPlayerId]
 }
 
+export interface PlayerPaymentBreakdown {
+  playerId: string;
+  name: string;
+  isPresent: boolean;
+  courtMoney: number;
+  gatoradeBottlesOwed: number;
+  gatoradeBottlesReceivable: number;
+  gatoradeMoneyToPay: number;
+  gatoradeMoneyToReceive: number;
+  totalToPay: number; // courtMoney + gatoradeMoneyToPay
+  netTotal: number;   // courtMoney + (toGive - toReceive) * 20
+}
+
 export interface AppState {
   version: number;
   players: Player[];
   matches: Match[];
   settlements: Settlement[];
   selectedSessionPlayerIds?: string[];
+  customCourtFee?: number; // Optional user override for court fee
 }
