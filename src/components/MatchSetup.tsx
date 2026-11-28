@@ -116,6 +116,12 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  // Resolved slot player names for dynamic matchup labels
+  const a1Name = getPlayer(a1)?.name || 'Team A Slot 1';
+  const a2Name = getPlayer(a2)?.name || 'Team A Slot 2';
+  const b1Name = getPlayer(b1)?.name || 'Team B Slot 1';
+  const b2Name = getPlayer(b2)?.name || 'Team B Slot 2';
+
   // Initialize court slots once if empty
   useEffect(() => {
     if (!a1 && !a2 && !b1 && !b2) {
@@ -402,8 +408,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
                   <span>Slot 1</span>
                   {mode === 'strict_slots' && (
-                    <span className="text-[10px] text-sky-400 font-mono">
-                      vs B1 ({useIndividualStakes ? slot1Stake : baseStake} 🍾)
+                    <span className="text-[10px] text-sky-400 font-mono truncate ml-1 max-w-[140px]" title={`vs ${b1Name}`}>
+                      vs {b1Name} ({useIndividualStakes ? slot1Stake : baseStake} 🍾)
                     </span>
                   )}
                 </label>
@@ -427,8 +433,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
                   <span>Slot 2</span>
                   {mode === 'strict_slots' && (
-                    <span className="text-[10px] text-sky-400 font-mono">
-                      vs B2 ({useIndividualStakes ? slot2Stake : baseStake} 🍾)
+                    <span className="text-[10px] text-sky-400 font-mono truncate ml-1 max-w-[140px]" title={`vs ${b2Name}`}>
+                      vs {b2Name} ({useIndividualStakes ? slot2Stake : baseStake} 🍾)
                     </span>
                   )}
                 </label>
@@ -470,8 +476,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
                   <span>Slot 1</span>
                   {mode === 'strict_slots' && (
-                    <span className="text-[10px] text-orange-400 font-mono">
-                      vs A1 ({useIndividualStakes ? slot1Stake : baseStake} 🍾)
+                    <span className="text-[10px] text-orange-400 font-mono truncate ml-1 max-w-[140px]" title={`vs ${a1Name}`}>
+                      vs {a1Name} ({useIndividualStakes ? slot1Stake : baseStake} 🍾)
                     </span>
                   )}
                 </label>
@@ -495,8 +501,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
                   <span>Slot 2</span>
                   {mode === 'strict_slots' && (
-                    <span className="text-[10px] text-orange-400 font-mono">
-                      vs A2 ({useIndividualStakes ? slot2Stake : baseStake} 🍾)
+                    <span className="text-[10px] text-orange-400 font-mono truncate ml-1 max-w-[140px]" title={`vs ${a2Name}`}>
+                      vs {a2Name} ({useIndividualStakes ? slot2Stake : baseStake} 🍾)
                     </span>
                   )}
                 </label>
@@ -520,19 +526,37 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
 
         {/* Stakes Configuration Card */}
         <div className="bg-[#121217] border border-[#2a2a38] rounded-xl p-3.5 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-1.5 text-xs font-bold text-white">
               <Wine className="w-4 h-4 text-orange-400" />
               <span>Gatorade Stakes</span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setUseIndividualStakes((prev) => !prev)}
-              className="text-[11px] text-orange-400 hover:text-orange-300 hover:underline font-bold"
-            >
-              {useIndividualStakes ? 'Switch to Unified Stake' : 'Split Stakes by Slot'}
-            </button>
+            {/* Segmented button toggle for Unified Stake vs Custom Bets */}
+            <div className="flex items-center gap-1 bg-[#0d0d12] p-1 rounded-xl border border-[#22222e]">
+              <button
+                type="button"
+                onClick={() => setUseIndividualStakes(false)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all min-h-[34px] ${
+                  !useIndividualStakes
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-orange-glow font-black'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                Unified Stake
+              </button>
+              <button
+                type="button"
+                onClick={() => setUseIndividualStakes(true)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all min-h-[34px] flex items-center gap-1 ${
+                  useIndividualStakes
+                    ? 'bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 text-white shadow-purple-glow font-black'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <span>Custom Bets</span>
+              </button>
+            </div>
           </div>
 
           {!useIndividualStakes ? (
@@ -560,8 +584,13 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
             </div>
           ) : (
             <div className="space-y-2">
-              <div className="flex items-center justify-between bg-[#0d0d12] p-2 rounded-lg border border-[#22222e]">
-                <span className="text-xs text-zinc-300">Slot 1 Stake (A1 vs B1)</span>
+              <div className="flex items-center justify-between bg-[#0d0d12] p-2.5 rounded-lg border border-[#22222e]">
+                <div className="text-xs text-zinc-300 flex items-center gap-1.5 flex-wrap">
+                  <span className="font-extrabold text-sky-400">Slot 1:</span>
+                  <span className="text-white font-bold">{a1Name}</span>
+                  <span className="text-zinc-500 text-[11px] font-semibold">vs</span>
+                  <span className="text-white font-bold">{b1Name}</span>
+                </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -583,8 +612,13 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between bg-[#0d0d12] p-2 rounded-lg border border-[#22222e]">
-                <span className="text-xs text-zinc-300">Slot 2 Stake (A2 vs B2)</span>
+              <div className="flex items-center justify-between bg-[#0d0d12] p-2.5 rounded-lg border border-[#22222e]">
+                <div className="text-xs text-zinc-300 flex items-center gap-1.5 flex-wrap">
+                  <span className="font-extrabold text-orange-400">Slot 2:</span>
+                  <span className="text-white font-bold">{a2Name}</span>
+                  <span className="text-zinc-500 text-[11px] font-semibold">vs</span>
+                  <span className="text-white font-bold">{b2Name}</span>
+                </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
