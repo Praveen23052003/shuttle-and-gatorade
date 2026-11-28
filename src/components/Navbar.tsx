@@ -1,6 +1,6 @@
 import React from 'react';
 import { 
-  Flame, 
+  Shuffle, 
   Trophy, 
   History as HistoryIcon, 
   Database, 
@@ -8,20 +8,21 @@ import {
   Wine 
 } from 'lucide-react';
 
-export type TabType = 'match' | 'ledger' | 'board' | 'history' | 'backup';
+export type TabType = 'match' | 'shuffler' | 'board' | 'history' | 'backup';
 
 interface NavbarProps {
   activeTab: TabType;
   setActiveTab: (tab: TabType) => void;
-  pendingDebtsCount: number;
+  pendingDebtsCount?: number;
   totalDebtsAmount: number;
+  onOpenDebts?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   setActiveTab,
-  pendingDebtsCount,
   totalDebtsAmount,
+  onOpenDebts,
 }) => {
   const navItems: { id: TabType; label: string; icon: React.ReactNode; badge?: number }[] = [
     {
@@ -30,10 +31,9 @@ export const Navbar: React.FC<NavbarProps> = ({
       icon: <Swords className="w-5 h-5" />,
     },
     {
-      id: 'ledger',
-      label: 'Debts',
-      icon: <Flame className="w-5 h-5" />,
-      badge: pendingDebtsCount > 0 ? pendingDebtsCount : undefined,
+      id: 'shuffler',
+      label: 'Shuffler',
+      icon: <Shuffle className="w-5 h-5" />,
     },
     {
       id: 'board',
@@ -84,7 +84,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Quick Stats Pill */}
           <div className="flex items-center gap-2">
             <button
-              onClick={() => setActiveTab('ledger')}
+              onClick={() => (onOpenDebts ? onOpenDebts() : setActiveTab('board'))}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition-all ${
                 totalDebtsAmount > 0
                   ? 'bg-gator-orange/15 border-gator-orange/40 text-gator-orange hover:bg-gator-orange/25'

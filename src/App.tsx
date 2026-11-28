@@ -13,6 +13,7 @@ import {
 } from './utils/engine';
 import { Navbar, type TabType } from './components/Navbar';
 import { MatchSetup } from './components/MatchSetup';
+import { Shuffler } from './components/Shuffler';
 import { PairwiseLedger } from './components/PairwiseLedger';
 import { Leaderboard } from './components/Leaderboard';
 import { MatchHistory } from './components/MatchHistory';
@@ -34,6 +35,7 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<TabType>('match');
   const [selectedDebtForSettle, setSelectedDebtForSettle] = useState<PairwiseDebt | null>(null);
+  const [showDebtsModal, setShowDebtsModal] = useState<boolean>(false);
   const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
   const [showCustomBetModal, setShowCustomBetModal] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -327,6 +329,7 @@ export function App() {
         setActiveTab={setActiveTab}
         pendingDebtsCount={netDebts.length}
         totalDebtsAmount={totalDebtsAmount}
+        onOpenDebts={() => setShowDebtsModal(true)}
       />
 
       {/* Main Content Area */}
@@ -343,12 +346,14 @@ export function App() {
           />
         )}
 
-        {activeTab === 'ledger' && (
-          <PairwiseLedger
-            debts={netDebts}
-            onOpenSettleModal={(debt) => setSelectedDebtForSettle(debt)}
-            onQuickSettleOne={handleQuickSettleOne}
-            onOpenCustomBetModal={() => setShowCustomBetModal(true)}
+        {activeTab === 'shuffler' && (
+          <Shuffler
+            players={state.players}
+            selectedSessionPlayerIds={sessionPlayerIds}
+            onToggleSessionPlayer={handleToggleSessionPlayer}
+            onSelectAllSessionPlayers={handleSelectAllSessionPlayers}
+            onClearSessionPlayers={handleClearSessionPlayers}
+            onOpenRoster={() => setShowRosterModal(true)}
           />
         )}
 
@@ -395,6 +400,33 @@ export function App() {
           onClose={() => setShowCustomBetModal(false)}
           onAddCustomBet={handleAddCustomBet}
         />
+      )}
+
+      {/* Debts / Settlement Modal (Accessible via top navbar bottle badge) */}
+      {showDebtsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[#111f1a] border border-court-600 rounded-2xl w-full max-w-lg p-5 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <PairwiseLedger
+              debts={netDebts}
+              onOpenSettleModal={(debt) => {
+                setShowDebtsModal(false);
+                setSelectedDebtForSettle(debt);
+              }}
+              onQuickSettleOne={handleQuickSettleOne}
+              onOpenCustomBetModal={() => {
+                setShowDebtsModal(false);
+                setShowCustomBetModal(true);
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setShowDebtsModal(false)}
+              className="mt-3 w-full py-2.5 px-3 rounded-xl border border-court-600 text-slate-300 font-semibold text-xs hover:bg-court-800 transition-colors"
+            >
+              Close
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Roster Management Modal */}
