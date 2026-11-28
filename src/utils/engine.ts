@@ -835,30 +835,7 @@ export function generateNotepadBackup(state: AppState): string {
   });
   text += `\n`;
 
-  const courtInfo = getDefaultCourtFee();
-  const effectiveCourtFee = state.customCourtFee !== undefined ? state.customCourtFee : courtInfo.defaultFee;
-  const sessionPlayerIds = state.selectedSessionPlayerIds || players.filter((p) => !p.archived).map((p) => p.id);
-  const paymentBreakdowns = computePlayerPaymentBreakdowns(playerStats, sessionPlayerIds, effectiveCourtFee);
-  const presentCount = sessionPlayerIds.length || 1;
-  const courtShare = Math.round((effectiveCourtFee / presentCount) * 10) / 10;
-
-  text += `[3] SESSION BILLING & PAYMENT BREAKDOWN\n`;
-  text += `----------------------------------------------------------------------\n`;
-  text += `  Day: ${courtInfo.dayName} (${courtInfo.isWeekend ? 'Weekend: ₹350' : 'Weekday: ₹300'})\n`;
-  text += `  Court Fee: ₹${effectiveCourtFee} / ${presentCount} players = ₹${courtShare} each\n`;
-  text += `  Gatorade Price: ₹${GATORADE_PRICE_RS} / bottle\n\n`;
-  text += `  Player         Court Money  Gatorade Money  Total To Pay\n`;
-  text += `  -------------  -----------  --------------  ------------\n`;
-  paymentBreakdowns.forEach((pb) => {
-    const name = pb.name.padEnd(13);
-    const court = `₹${pb.courtMoney}`.padEnd(11);
-    const gator = `₹${pb.gatoradeMoneyToPay}`.padEnd(14);
-    const total = `₹${pb.totalToPay}`;
-    text += `  ${name}  ${court}  ${gator}  ${total}\n`;
-  });
-  text += `\n`;
-
-  text += `[4] RECENT MATCHES LOG (LATEST FIRST)\n`;
+  text += `[3] RECENT MATCHES LOG (LATEST FIRST)\n`;
   text += `----------------------------------------------------------------------\n`;
   if (matches.length === 0) {
     text += `  No matches logged yet.\n`;
@@ -906,16 +883,10 @@ export function generateNotepadBackup(state: AppState): string {
  * Format message for WhatsApp sharing
  */
 export function formatWhatsAppSummary(state: AppState): string {
-  const { players, matches, settlements, selectedSessionPlayerIds, customCourtFee } = state;
+  const { players, matches, settlements, selectedSessionPlayerIds } = state;
   const netDebts = computeNetPairwiseDebts(players, matches, settlements);
   const playerStats = computePlayerStats(players, matches, settlements);
   const sessionPlayerIds = selectedSessionPlayerIds || players.filter((p) => !p.archived).map((p) => p.id);
-  
-  const courtInfo = getDefaultCourtFee();
-  const effectiveCourtFee = customCourtFee !== undefined ? customCourtFee : courtInfo.defaultFee;
-  const paymentBreakdowns = computePlayerPaymentBreakdowns(playerStats, sessionPlayerIds, effectiveCourtFee);
-  const presentCount = sessionPlayerIds.length || 1;
-  const courtShare = Math.round((effectiveCourtFee / presentCount) * 10) / 10;
 
   const dateStr = new Date().toLocaleDateString(undefined, {
     weekday: 'short',
@@ -924,9 +895,8 @@ export function formatWhatsAppSummary(state: AppState): string {
   });
 
   let msg = `🏸 *SHUTTLE & GATORADE LEDGER* 🏸\n`;
-  msg += `📅 *Date:* ${dateStr} (${courtInfo.dayName})\n`;
+  msg += `📅 *Date:* ${dateStr}\n`;
   msg += `🎮 *Matches:* ${matches.length} | 👥 *Present Players:* ${sessionPlayerIds.length}\n`;
-  msg += `🏟️ *Court Fee:* ₹${effectiveCourtFee} (${courtInfo.isWeekend ? 'Weekend: Fri-Sun' : 'Weekday: Mon-Thu'}) / ${presentCount} = *₹${courtShare} each*\n`;
   msg += `🍾 *Gatorade Rate:* ₹${GATORADE_PRICE_RS} / bottle\n\n`;
 
   msg += `⚡ *PENDING GATORADE DEBTS:*\n`;
@@ -940,17 +910,6 @@ export function formatWhatsAppSummary(state: AppState): string {
     });
     msg += `\n`;
   }
-
-  msg += `💰 *SESSION BILLING BREAKDOWN (Court + Gatorade):*\n`;
-  paymentBreakdowns.forEach((pb) => {
-    const presentTag = pb.isPresent ? '' : ' _(Away)_';
-    msg += `• *${pb.name}*${presentTag}: Court ₹${pb.courtMoney} + Gatorade ₹${pb.gatoradeMoneyToPay} = *Total: ₹${pb.totalToPay}*`;
-    if (pb.gatoradeMoneyToReceive > 0) {
-      msg += ` _(Gets back ₹${pb.gatoradeMoneyToReceive} from won bets)_`;
-    }
-    msg += `\n`;
-  });
-  msg += `\n`;
 
   msg += `🏆 *PLAYER STANDINGS:*\n`;
   playerStats.forEach((p, idx) => {

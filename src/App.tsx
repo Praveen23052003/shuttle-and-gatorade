@@ -200,6 +200,14 @@ export function App() {
     addToast('Last match cleanly undone and balances recalculated!', 'info');
   };
 
+  const handleDeleteMatch = (matchId: string) => {
+    setState((prev) => ({
+      ...prev,
+      matches: prev.matches.filter((m) => m.id !== matchId),
+    }));
+    addToast('Match record deleted and balances recalculated! 🗑️', 'info');
+  };
+
   const handleConfirmSettle = (
     debtorId: string,
     creditorId: string,
@@ -348,12 +356,6 @@ export function App() {
           <Leaderboard
             playerStats={playerStats}
             players={state.players}
-            selectedSessionPlayerIds={sessionPlayerIds}
-            customCourtFee={state.customCourtFee}
-            onUpdateCustomCourtFee={(fee) => {
-              setState((prev) => ({ ...prev, customCourtFee: fee }));
-              addToast(`Court fee set to ₹${fee} (split among ${sessionPlayerIds.length} players)`, 'info');
-            }}
             onAddPlayer={handleAddPlayer}
             onArchivePlayer={handleArchivePlayer}
           />
@@ -364,6 +366,7 @@ export function App() {
             matches={state.matches}
             players={state.players}
             onUndoLastMatch={handleUndoLastMatch}
+            onDeleteMatch={handleDeleteMatch}
           />
         )}
 
