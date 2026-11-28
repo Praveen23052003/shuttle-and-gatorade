@@ -90,17 +90,17 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
                 <div className="flex items-start gap-2.5">
                   {/* Rank badge */}
                   <div
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs shrink-0 mt-0.5 ${
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs shrink-0 mt-0.5 ${
                       idx === 0
-                        ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
+                        ? 'bg-gradient-to-br from-yellow-300 via-amber-400 to-yellow-600 text-black shadow-gold-glow border border-amber-300'
                         : idx === 1
-                        ? 'bg-zinc-300/20 text-zinc-200 border border-zinc-400/30'
+                        ? 'bg-gradient-to-br from-slate-100 via-cyan-100 to-slate-400 text-black shadow-cyan-glow border border-cyan-200'
                         : idx === 2
-                        ? 'bg-amber-700/20 text-amber-500 border border-amber-600/40'
+                        ? 'bg-gradient-to-br from-amber-600 via-orange-600 to-amber-700 text-white shadow-orange-glow border border-amber-500'
                         : 'bg-[#181822] text-zinc-400 border border-[#2a2a38]'
                     }`}
                   >
-                    {idx === 0 ? '1' : idx === 1 ? '2' : idx === 2 ? '3' : `${idx + 1}`}
+                    {idx === 0 ? '👑 1' : idx === 1 ? '2' : idx === 2 ? '3' : `${idx + 1}`}
                   </div>
 
                   <div>
@@ -121,9 +121,9 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
                 <div
                   className={`px-3 py-1 rounded-full text-xs font-black flex items-center gap-1 border shrink-0 ${
                     isPositive
-                      ? 'bg-orange-500/15 border-orange-500/40 text-orange-400'
+                      ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-400 shadow-emerald-glow'
                       : isNegative
-                      ? 'bg-red-500/15 border-red-500/40 text-red-400'
+                      ? 'bg-rose-500/15 border-rose-500/50 text-rose-400 shadow-rose-glow'
                       : 'bg-[#181822] border-[#2a2a38] text-zinc-400'
                   }`}
                 >

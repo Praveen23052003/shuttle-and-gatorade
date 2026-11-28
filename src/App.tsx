@@ -287,6 +287,46 @@ export function App() {
     return true;
   };
 
+  const handleDeletePlayer = (playerId: string): boolean => {
+    const targetPlayer = state.players.find((p) => p.id === playerId);
+    if (!targetPlayer) return false;
+
+    // Check if player has pending debts
+    const stat = playerStats.find((s) => s.playerId === playerId);
+    if (stat && (stat.toGive > 0 || stat.toReceive > 0 || stat.netBalance !== 0)) {
+      addToast(`Cannot remove "${targetPlayer.name}": has active Gatorade debts! Settle debts first.`, 'error');
+      return false;
+    }
+
+    // Check if player has any recorded matches
+    const hasMatches = state.matches.some(
+      (m) =>
+        m.teamA.slot1PlayerId === playerId ||
+        m.teamA.slot2PlayerId === playerId ||
+        m.teamB.slot1PlayerId === playerId ||
+        m.teamB.slot2PlayerId === playerId
+    );
+
+    if (!hasMatches) {
+      // Never played a match: clean delete
+      setState((prev) => ({
+        ...prev,
+        players: prev.players.filter((p) => p.id !== playerId),
+        selectedSessionPlayerIds: (prev.selectedSessionPlayerIds || []).filter((id) => id !== playerId),
+      }));
+      addToast(`Removed "${targetPlayer.name}" from attendance & roster! 🗑️`, 'info');
+    } else {
+      // Has match history: archive safely
+      setState((prev) => ({
+        ...prev,
+        players: prev.players.map((p) => (p.id === playerId ? { ...p, archived: true } : p)),
+        selectedSessionPlayerIds: (prev.selectedSessionPlayerIds || []).filter((id) => id !== playerId),
+      }));
+      addToast(`Removed "${targetPlayer.name}" from attendance! 📦`, 'info');
+    }
+    return true;
+  };
+
   const handleUnarchivePlayer = (playerId: string) => {
     setState((prev) => ({
       ...prev,
@@ -316,7 +356,12 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col font-sans selection:bg-orange-500 selection:text-white">
+    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col font-sans selection:bg-orange-500 selection:text-white relative overflow-x-hidden">
+      {/* Dynamic Ambient Background Glows */}
+      <div className="fixed -top-32 -left-32 w-96 h-96 rounded-full bg-cyan-500/[0.08] blur-[120px] pointer-events-none" />
+      <div className="fixed top-1/4 -right-32 w-96 h-96 rounded-full bg-orange-500/[0.09] blur-[130px] pointer-events-none" />
+      <div className="fixed -bottom-32 left-1/3 w-96 h-96 rounded-full bg-purple-600/[0.07] blur-[140px] pointer-events-none" />
+
       {/* Animated Opening Splash Screen */}
       <SplashScreen />
 
@@ -344,6 +389,7 @@ export function App() {
             onRecordMatch={handleRecordMatch}
             onOpenRoster={() => setShowRosterModal(true)}
             onAddPlayer={handleAddPlayer}
+            onDeletePlayer={handleDeletePlayer}
           />
         )}
 
@@ -356,6 +402,7 @@ export function App() {
             onClearSessionPlayers={handleClearSessionPlayers}
             onOpenRoster={() => setShowRosterModal(true)}
             onAddPlayer={handleAddPlayer}
+            onDeletePlayer={handleDeletePlayer}
           />
         )}
 

@@ -35,9 +35,15 @@ export default {
         sans: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        'orange-glow': '0 0 25px -3px rgba(249, 115, 22, 0.4)',
-        'lime-glow': '0 0 25px -3px rgba(249, 115, 22, 0.4)',
-        'sky-glow': '0 0 25px -3px rgba(14, 165, 233, 0.4)',
+        'orange-glow': '0 0 25px -3px rgba(249, 115, 22, 0.45)',
+        'lime-glow': '0 0 25px -3px rgba(249, 115, 22, 0.45)',
+        'sky-glow': '0 0 25px -3px rgba(14, 165, 233, 0.45)',
+        'cyan-glow': '0 0 25px -3px rgba(6, 182, 212, 0.45)',
+        'purple-glow': '0 0 25px -3px rgba(168, 85, 247, 0.5)',
+        'emerald-glow': '0 0 25px -3px rgba(16, 185, 129, 0.45)',
+        'amber-glow': '0 0 25px -3px rgba(245, 158, 11, 0.45)',
+        'gold-glow': '0 0 25px -3px rgba(234, 179, 8, 0.5)',
+        'rose-glow': '0 0 25px -3px rgba(244, 63, 94, 0.45)',
       }
     },
   },

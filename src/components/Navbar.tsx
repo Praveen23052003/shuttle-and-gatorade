@@ -73,7 +73,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="flex items-center gap-1.5">
                 <span className="font-extrabold tracking-tight text-white text-base">Shuttle</span>
                 <span className="text-orange-400 font-black text-base">&amp;</span>
-                <span className="font-extrabold tracking-tight text-orange-500 text-base">Gatorade</span>
+                <span className="font-extrabold tracking-tight bg-gradient-to-r from-orange-400 via-amber-400 to-orange-500 bg-clip-text text-transparent text-base">Gatorade</span>
               </div>
               <p className="text-[10px] text-zinc-400 font-medium tracking-wider uppercase -mt-0.5">
                 Badminton Bet Tracker
@@ -87,25 +87,35 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => (onOpenDebts ? onOpenDebts() : setActiveTab('board'))}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition-all ${
                 totalDebtsAmount > 0
-                  ? 'bg-orange-500/15 border-orange-500/40 text-orange-400 hover:bg-orange-500/25'
-                  : 'bg-[#181822] border-[#2a2a38] text-zinc-300'
+                  ? 'bg-gradient-to-r from-orange-500/20 via-amber-500/20 to-orange-500/10 border-orange-500/50 text-orange-300 shadow-[0_0_15px_rgba(249,115,22,0.3)] hover:brightness-110 active:scale-95'
+                  : 'bg-[#181822] border-[#2a2a38] text-zinc-300 hover:border-zinc-600'
               }`}
             >
-              <Wine className="w-3.5 h-3.5" />
-              <span>{totalDebtsAmount > 0 ? `${totalDebtsAmount} Owed` : 'All Clear 🎉'}</span>
+              <Wine className="w-3.5 h-3.5 text-orange-400" />
+              <span>{totalDebtsAmount > 0 ? `${totalDebtsAmount} Owed 🍾` : 'All Clear 🎉'}</span>
             </button>
 
             {/* Desktop Nav Items */}
             <nav className="hidden md:flex items-center gap-1 ml-4 bg-[#121217] p-1 rounded-xl border border-[#2a2a38]">
               {navItems.map((item) => {
                 const isActive = activeTab === item.id;
+                
+                // Vibrant color persona per tab
+                const activeStyles: Record<TabType, string> = {
+                  match: 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-orange-glow font-black',
+                  shuffler: 'bg-gradient-to-r from-purple-600 via-violet-500 to-indigo-600 text-white shadow-purple-glow font-black',
+                  board: 'bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black shadow-gold-glow font-black',
+                  history: 'bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 text-white shadow-cyan-glow font-black',
+                  backup: 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-emerald-glow font-black',
+                };
+
                 return (
                   <button
                     key={item.id}
                     onClick={() => setActiveTab(item.id)}
                     className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all relative ${
                       isActive
-                        ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-orange-glow font-extrabold'
+                        ? activeStyles[item.id]
                         : 'text-zinc-400 hover:text-white hover:bg-[#1c1c26]'
                     }`}
                   >
@@ -113,7 +123,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <span>{item.label}</span>
                     {item.badge !== undefined && (
                       <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                        isActive ? 'bg-black text-orange-300' : 'bg-orange-500 text-white'
+                        isActive ? 'bg-black text-white' : 'bg-orange-500 text-white'
                       }`}>
                         {item.badge}
                       </span>
@@ -134,13 +144,25 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center justify-around max-w-lg mx-auto">
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
+
+            // Dedicated color styling per tab
+            const mobileActiveColor: Record<TabType, { text: string; bar: string; glow: string }> = {
+              match: { text: 'text-orange-400 font-black', bar: 'bg-orange-500', glow: 'shadow-orange-glow' },
+              shuffler: { text: 'text-purple-400 font-black', bar: 'bg-purple-500', glow: 'shadow-purple-glow' },
+              board: { text: 'text-amber-400 font-black', bar: 'bg-amber-400', glow: 'shadow-gold-glow' },
+              history: { text: 'text-cyan-400 font-black', bar: 'bg-cyan-400', glow: 'shadow-cyan-glow' },
+              backup: { text: 'text-emerald-400 font-black', bar: 'bg-emerald-400', glow: 'shadow-emerald-glow' },
+            };
+
+            const colors = mobileActiveColor[item.id];
+
             return (
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
                 className={`relative flex flex-col items-center justify-center py-1.5 px-3 rounded-xl transition-all min-h-[48px] min-w-[56px] ${
                   isActive
-                    ? 'text-orange-400'
+                    ? colors.text
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
@@ -152,11 +174,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </span>
                   )}
                 </div>
-                <span className={`text-[11px] mt-1 font-semibold ${isActive ? 'text-orange-400 font-bold' : ''}`}>
+                <span className={`text-[11px] mt-1 font-semibold ${isActive ? colors.text : ''}`}>
                   {item.label}
                 </span>
                 {isActive && (
-                  <span className="absolute bottom-0 w-8 h-0.5 bg-orange-500 rounded-full shadow-orange-glow" />
+                  <span className={`absolute bottom-0 w-8 h-0.5 rounded-full ${colors.bar} ${colors.glow}`} />
                 )}
               </button>
             );

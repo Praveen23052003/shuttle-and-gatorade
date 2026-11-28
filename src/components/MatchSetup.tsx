@@ -10,7 +10,8 @@ import {
   ArrowRightLeft,
   Users,
   Check,
-  UserPlus
+  UserPlus,
+  X
 } from 'lucide-react';
 
 interface MatchSetupProps {
@@ -34,6 +35,7 @@ interface MatchSetupProps {
   }) => void;
   onOpenRoster: () => void;
   onAddPlayer?: (name: string) => boolean;
+  onDeletePlayer?: (playerId: string) => boolean;
 }
 
 export const MatchSetup: React.FC<MatchSetupProps> = ({
@@ -45,6 +47,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
   onRecordMatch,
   onOpenRoster,
   onAddPlayer,
+  onDeletePlayer,
 }) => {
   const activePlayers = useMemo(() => players.filter((p) => !p.archived), [players]);
 
@@ -293,24 +296,48 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
           </form>
         )}
 
-        {/* Player Chips */}
-        <div className="flex flex-wrap gap-1.5">
+        {/* Player Chips with Delete Button */}
+        <div className="flex flex-wrap gap-2">
           {activePlayers.map((p) => {
             const isSelected = selectedSessionPlayerIds.includes(p.id);
             return (
-              <button
+              <div
                 key={p.id}
-                type="button"
-                onClick={() => onToggleSessionPlayer(p.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 min-h-[36px] ${
+                className={`group relative inline-flex items-center rounded-xl transition-all shadow-sm ${
                   isSelected
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black shadow-[0_2px_10px_rgba(249,115,22,0.35)] scale-[1.02]'
-                    : 'bg-[#0d0d12] text-zinc-400 border border-[#232330] hover:border-[#38384d] hover:text-white'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black shadow-orange-glow'
+                    : 'bg-[#14141c] text-zinc-300 border border-[#2a2a38] hover:border-[#3b3b4f] hover:text-white'
                 }`}
               >
-                {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                <span>{p.name}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleSessionPlayer(p.id)}
+                  className="px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 min-h-[36px]"
+                  title={isSelected ? `Checked in: Click to check out ${p.name}` : `Click to check in ${p.name}`}
+                >
+                  {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                  <span>{p.name}</span>
+                </button>
+
+                {onDeletePlayer && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeletePlayer(p.id);
+                    }}
+                    className={`pr-2.5 pl-1 py-1 text-xs opacity-70 hover:opacity-100 transition-all flex items-center justify-center ${
+                      isSelected
+                        ? 'text-white/80 hover:text-white hover:bg-black/20 rounded-r-xl min-h-[36px]'
+                        : 'text-zinc-500 hover:text-red-400 hover:bg-red-950/30 rounded-r-xl min-h-[36px]'
+                    }`}
+                    title={`Delete / remove ${p.name} from attendance`}
+                    aria-label={`Delete ${p.name}`}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             );
           })}
         </div>
@@ -780,27 +807,27 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
             <button
               type="button"
               onClick={() => setWinner('teamA')}
-              className={`py-3.5 px-4 rounded-xl border text-sm font-extrabold flex items-center justify-center gap-2 transition-all min-h-[48px] active:scale-98 ${
+              className={`py-3.5 px-4 rounded-xl border text-sm font-extrabold flex items-center justify-center gap-2 transition-all min-h-[50px] active:scale-95 ${
                 winner === 'teamA'
-                  ? 'bg-sky-500 text-white border-sky-400 shadow-sky-glow font-black'
-                  : 'bg-[#121217] border-[#2a2a38] text-zinc-300 hover:border-zinc-600'
+                  ? 'bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 text-white border-cyan-400 shadow-cyan-glow font-black'
+                  : 'bg-[#121217] border-[#2a2a38] text-zinc-300 hover:border-cyan-500/50 hover:text-white'
               }`}
             >
-              <Trophy className="w-5 h-5 stroke-[2.5]" />
-              <span>Team A Won</span>
+              <Trophy className="w-5 h-5 stroke-[2.5] text-cyan-300" />
+              <span>Team A Won 🏆</span>
             </button>
 
             <button
               type="button"
               onClick={() => setWinner('teamB')}
-              className={`py-3.5 px-4 rounded-xl border text-sm font-extrabold flex items-center justify-center gap-2 transition-all min-h-[48px] active:scale-98 ${
+              className={`py-3.5 px-4 rounded-xl border text-sm font-extrabold flex items-center justify-center gap-2 transition-all min-h-[50px] active:scale-95 ${
                 winner === 'teamB'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white border-orange-400 shadow-orange-glow font-black'
-                  : 'bg-[#121217] border-[#2a2a38] text-zinc-300 hover:border-zinc-600'
+                  ? 'bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 text-white border-orange-400 shadow-orange-glow font-black'
+                  : 'bg-[#121217] border-[#2a2a38] text-zinc-300 hover:border-orange-500/50 hover:text-white'
               }`}
             >
-              <Trophy className="w-5 h-5 stroke-[2.5]" />
-              <span>Team B Won</span>
+              <Trophy className="w-5 h-5 stroke-[2.5] text-amber-300" />
+              <span>Team B Won 🏆</span>
             </button>
           </div>
         </div>
@@ -808,9 +835,9 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         {/* Submit Match Button */}
         <button
           type="submit"
-          className="w-full py-4 px-6 rounded-xl bg-gradient-to-r from-orange-500 via-amber-500 to-orange-500 text-white font-black text-sm uppercase tracking-wider shadow-orange-glow hover:brightness-110 active:scale-98 transition-all flex items-center justify-center gap-2 min-h-[52px]"
+          className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-orange-500 via-amber-500 to-rose-500 text-white font-black text-sm uppercase tracking-wider shadow-orange-glow hover:shadow-[0_0_35px_rgba(249,115,22,0.6)] hover:brightness-110 active:scale-98 transition-all flex items-center justify-center gap-2.5 min-h-[54px]"
         >
-          <Zap className="w-5 h-5 stroke-[2.5]" />
+          <Zap className="w-5 h-5 stroke-[3] text-yellow-300" />
           <span>Record Match Result &amp; Update Ledger 🏸</span>
         </button>
 

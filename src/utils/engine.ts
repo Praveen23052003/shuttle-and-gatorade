@@ -115,67 +115,43 @@ export function calculateMatchDebts(
   sideBets?: DebtRecord[]
 ): DebtRecord[] {
   const debts: DebtRecord[] = [];
-  const s1 = typeof slot1Stake === 'number' && slot1Stake > 0 ? slot1Stake : stake;
-  const s2 = typeof slot2Stake === 'number' && slot2Stake > 0 ? slot2Stake : stake;
+  const s1 = typeof slot1Stake === 'number' ? slot1Stake : stake;
+  const s2 = typeof slot2Stake === 'number' ? slot2Stake : stake;
 
   if (winner === 'teamA') {
-    // Team B lost, owes Team A
-    if (mode === 'strict_slots') {
+    // Team B lost, owes Team A (only if stake > 0; if 0, player won't bet)
+    if (s1 > 0) {
       debts.push({
         debtorId: teamB.slot1PlayerId,
         creditorId: teamA.slot1PlayerId,
         amount: s1,
-        reason: 'Slot 1 Matchup Bet',
+        reason: mode === 'strict_slots' ? 'Slot 1 Matchup Bet' : 'Pool Mode Bet (S1)',
       });
+    }
+    if (s2 > 0) {
       debts.push({
         debtorId: teamB.slot2PlayerId,
         creditorId: teamA.slot2PlayerId,
         amount: s2,
-        reason: 'Slot 2 Matchup Bet',
-      });
-    } else {
-      // Pool mode: Losers owe stake each to winning team slots
-      debts.push({
-        debtorId: teamB.slot1PlayerId,
-        creditorId: teamA.slot1PlayerId,
-        amount: s1,
-        reason: 'Pool Mode Bet (S1)',
-      });
-      debts.push({
-        debtorId: teamB.slot2PlayerId,
-        creditorId: teamA.slot2PlayerId,
-        amount: s2,
-        reason: 'Pool Mode Bet (S2)',
+        reason: mode === 'strict_slots' ? 'Slot 2 Matchup Bet' : 'Pool Mode Bet (S2)',
       });
     }
   } else {
-    // Team B won, Team A lost, owes Team B
-    if (mode === 'strict_slots') {
+    // Team B won, Team A lost, owes Team B (only if stake > 0; if 0, player won't bet)
+    if (s1 > 0) {
       debts.push({
         debtorId: teamA.slot1PlayerId,
         creditorId: teamB.slot1PlayerId,
         amount: s1,
-        reason: 'Slot 1 Matchup Bet',
+        reason: mode === 'strict_slots' ? 'Slot 1 Matchup Bet' : 'Pool Mode Bet (S1)',
       });
+    }
+    if (s2 > 0) {
       debts.push({
         debtorId: teamA.slot2PlayerId,
         creditorId: teamB.slot2PlayerId,
         amount: s2,
-        reason: 'Slot 2 Matchup Bet',
-      });
-    } else {
-      // Pool mode
-      debts.push({
-        debtorId: teamA.slot1PlayerId,
-        creditorId: teamB.slot1PlayerId,
-        amount: s1,
-        reason: 'Pool Mode Bet (S1)',
-      });
-      debts.push({
-        debtorId: teamA.slot2PlayerId,
-        creditorId: teamB.slot2PlayerId,
-        amount: s2,
-        reason: 'Pool Mode Bet (S2)',
+        reason: mode === 'strict_slots' ? 'Slot 2 Matchup Bet' : 'Pool Mode Bet (S2)',
       });
     }
   }
