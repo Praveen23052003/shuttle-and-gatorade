@@ -45,13 +45,13 @@ export const CustomBetModal: React.FC<CustomBetModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-[#111f1a] border border-court-600 rounded-2xl w-full max-w-md p-6 shadow-2xl relative text-left">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl w-full max-w-md p-6 shadow-2xl relative text-left">
         {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 text-slate-400 hover:text-white p-2 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
+          className="absolute top-4 right-4 text-zinc-400 hover:text-white p-2 rounded-xl transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
           aria-label="Close"
         >
           <X className="w-5 h-5" />
@@ -59,14 +59,14 @@ export const CustomBetModal: React.FC<CustomBetModalProps> = ({
 
         {/* Header */}
         <div className="flex items-center gap-3 mb-4">
-          <div className="w-11 h-11 rounded-xl bg-gator-orange/20 border border-gator-orange/40 flex items-center justify-center text-gator-orange">
+          <div className="w-11 h-11 rounded-xl bg-orange-500/20 border border-orange-500/40 flex items-center justify-center text-orange-400">
             <Wine className="w-6 h-6" />
           </div>
           <div>
             <h3 className="text-lg font-bold text-white tracking-wide">
               Add Individual / Raised Bet
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-zinc-400">
               Record a direct Gatorade bet or raised stake between two players
             </p>
           </div>
@@ -82,7 +82,7 @@ export const CustomBetModal: React.FC<CustomBetModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Who Owes (Debtor) */}
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1">
+            <label className="block text-xs font-bold text-zinc-300 mb-1">
               Who Owes / Lost Bet (Payer)
             </label>
             <select
@@ -92,7 +92,7 @@ export const CustomBetModal: React.FC<CustomBetModalProps> = ({
                 setDebtorId(e.target.value);
                 setError(null);
               }}
-              className="w-full bg-[#0b1410] border border-court-600 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gator-orange focus:outline-none focus:border-gator-orange min-h-[44px]"
+              className="w-full bg-[#0d0d12] border border-[#2a2a38] rounded-xl px-3.5 py-2.5 text-xs font-bold text-orange-400 focus:outline-none focus:border-orange-500 min-h-[44px]"
             >
               {activePlayers.map((p) => (
                 <option key={p.id} value={p.id} disabled={p.id === creditorId}>
@@ -104,7 +104,7 @@ export const CustomBetModal: React.FC<CustomBetModalProps> = ({
 
           {/* Who Receives (Creditor) */}
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1">
+            <label className="block text-xs font-bold text-zinc-300 mb-1">
               Who Receives / Won Bet (Receiver)
             </label>
             <select
@@ -114,7 +114,7 @@ export const CustomBetModal: React.FC<CustomBetModalProps> = ({
                 setCreditorId(e.target.value);
                 setError(null);
               }}
-              className="w-full bg-[#0b1410] border border-court-600 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gator-lime focus:outline-none focus:border-gator-lime min-h-[44px]"
+              className="w-full bg-[#0d0d12] border border-[#2a2a38] rounded-xl px-3.5 py-2.5 text-xs font-bold text-sky-400 focus:outline-none focus:border-sky-500 min-h-[44px]"
             >
               {activePlayers.map((p) => (
                 <option key={p.id} value={p.id} disabled={p.id === debtorId}>
@@ -126,14 +126,14 @@ export const CustomBetModal: React.FC<CustomBetModalProps> = ({
 
           {/* Amount Stepper */}
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1">
+            <label className="block text-xs font-bold text-zinc-300 mb-1">
               Number of Gatorades
             </label>
-            <div className="flex items-center gap-3 bg-[#0b1410] p-2 rounded-xl border border-court-700">
+            <div className="flex items-center gap-3 bg-[#0d0d12] p-2 rounded-xl border border-[#2a2a38]">
               <button
                 type="button"
                 onClick={() => setAmount((prev) => Math.max(1, prev - 1))}
-                className="w-10 h-10 rounded-lg bg-court-800 hover:bg-court-700 text-white font-black flex items-center justify-center min-h-[44px] min-w-[44px]"
+                className="w-10 h-10 rounded-lg bg-[#181822] hover:bg-[#20202c] text-white font-black flex items-center justify-center min-h-[44px] min-w-[44px]"
               >
                 -
               </button>
@@ -143,7 +143,7 @@ export const CustomBetModal: React.FC<CustomBetModalProps> = ({
               <button
                 type="button"
                 onClick={() => setAmount((prev) => Math.min(20, prev + 1))}
-                className="w-10 h-10 rounded-lg bg-court-800 hover:bg-court-700 text-white font-black flex items-center justify-center min-h-[44px] min-w-[44px]"
+                className="w-10 h-10 rounded-lg bg-[#181822] hover:bg-[#20202c] text-white font-black flex items-center justify-center min-h-[44px] min-w-[44px]"
               >
                 +
               </button>
@@ -152,7 +152,7 @@ export const CustomBetModal: React.FC<CustomBetModalProps> = ({
 
           {/* Reason / Note */}
           <div>
-            <label className="block text-xs font-bold text-slate-400 mb-1">
+            <label className="block text-xs font-bold text-zinc-400 mb-1">
               Reason / Bet Description (Optional)
             </label>
             <input
@@ -160,7 +160,7 @@ export const CustomBetModal: React.FC<CustomBetModalProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g. Raised stake on smash rally, Side bet"
-              className="w-full bg-[#0b1410] border border-court-600 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-court-500 min-h-[44px]"
+              className="w-full bg-[#0d0d12] border border-[#2a2a38] rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500 min-h-[44px]"
             />
           </div>
 
@@ -169,13 +169,13 @@ export const CustomBetModal: React.FC<CustomBetModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-3 px-4 rounded-xl border border-court-600 text-slate-300 font-bold text-xs hover:bg-court-800 transition-colors min-h-[44px]"
+              className="flex-1 py-3 px-4 rounded-xl border border-[#2a2a38] text-zinc-300 font-bold text-xs hover:bg-[#181822] transition-colors min-h-[44px]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="flex-1 py-3 px-4 rounded-xl bg-gator-orange hover:bg-gator-orange-hover text-black font-extrabold text-xs shadow-orange-glow transition-all flex items-center justify-center gap-1.5 min-h-[44px]"
+              className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white font-black text-xs shadow-orange-glow transition-all flex items-center justify-center gap-1.5 min-h-[44px]"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
               <span>Record Bet ({amount} 🍾)</span>

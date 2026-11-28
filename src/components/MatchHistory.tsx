@@ -38,7 +38,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
           <button
             type="button"
             onClick={() => setShowUndoConfirm(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-court-800 hover:bg-court-750 border border-court-600 text-amber-400 hover:text-amber-300 text-xs font-bold transition-all min-h-[44px] active:scale-95"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#181822] hover:bg-[#20202c] border border-[#2a2a38] text-amber-400 hover:text-amber-300 text-xs font-bold transition-all min-h-[44px] active:scale-95"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Undo Last Match</span>
@@ -49,7 +49,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
       {/* Undo Confirmation Modal */}
       {showUndoConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#111f1a] border border-court-600 rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
+          <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
             <div className="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center mb-3">
               <AlertTriangle className="w-6 h-6" />
             </div>
@@ -57,7 +57,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
             <h3 className="text-base font-extrabold text-white mb-1">
               Undo Most Recent Match?
             </h3>
-            <p className="text-xs text-slate-400 mb-4">
+            <p className="text-xs text-zinc-400 mb-4">
               This will remove the last recorded match and automatically reverse its generated debts. Outstanding balances will recalculate instantly.
             </p>
 
@@ -65,7 +65,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
               <button
                 type="button"
                 onClick={() => setShowUndoConfirm(false)}
-                className="flex-1 py-2.5 px-3 rounded-xl border border-court-600 text-slate-300 font-semibold text-xs hover:bg-court-800 transition-colors min-h-[44px]"
+                className="flex-1 py-2.5 px-3 rounded-xl border border-[#2a2a38] text-zinc-300 font-semibold text-xs hover:bg-[#181822] transition-colors min-h-[44px]"
               >
                 Cancel
               </button>
@@ -75,7 +75,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
                   setShowUndoConfirm(false);
                   onUndoLastMatch();
                 }}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-amber-500 text-black font-black text-xs hover:bg-amber-400 transition-all min-h-[44px]"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs transition-all min-h-[44px]"
               >
                 Yes, Undo Match
               </button>
@@ -87,7 +87,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
       {/* Delete Specific Match Confirmation Modal */}
       {matchToDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#111f1a] border border-red-500/50 rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
+          <div className="bg-[#121217] border border-red-500/40 rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
             <div className="w-12 h-12 rounded-xl bg-red-500/20 border border-red-500/40 text-red-400 flex items-center justify-center mb-3">
               <Trash2 className="w-6 h-6" />
             </div>
@@ -95,7 +95,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
             <h3 className="text-base font-extrabold text-white mb-1">
               Delete This Match Record?
             </h3>
-            <p className="text-xs text-slate-400 mb-4">
+            <p className="text-xs text-zinc-400 mb-4">
               This will remove this specific match record from history. All player balances, wins, and debts will automatically recalculate.
             </p>
 
@@ -103,7 +103,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
               <button
                 type="button"
                 onClick={() => setMatchToDelete(null)}
-                className="flex-1 py-2.5 px-3 rounded-xl border border-court-600 text-slate-300 font-semibold text-xs hover:bg-court-800 transition-colors min-h-[44px]"
+                className="flex-1 py-2.5 px-3 rounded-xl border border-[#2a2a38] text-zinc-300 font-semibold text-xs hover:bg-[#181822] transition-colors min-h-[44px]"
               >
                 Cancel
               </button>
@@ -124,12 +124,12 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
 
       {/* Match Cards */}
       {reversedMatches.length === 0 ? (
-        <div className="bg-[#111f1a] border border-court-700 rounded-2xl p-8 text-center my-6">
-          <div className="w-16 h-16 rounded-2xl bg-court-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+        <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-8 text-center my-6 shadow-xl">
+          <div className="w-16 h-16 rounded-2xl bg-[#181822] text-zinc-400 flex items-center justify-center mx-auto mb-3">
             <Swords className="w-8 h-8" />
           </div>
           <h3 className="text-lg font-extrabold text-white mb-1">No Matches Played Yet</h3>
-          <p className="text-xs text-slate-400 max-w-xs mx-auto">
+          <p className="text-xs text-zinc-400 max-w-xs mx-auto">
             Head to the Play tab, select 4 players, pick a stake, and record your first badminton showdown!
           </p>
         </div>
@@ -155,18 +155,18 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
             return (
               <div
                 key={match.id}
-                className="bg-[#111f1a] border border-court-700 rounded-2xl p-4 shadow-lg"
+                className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 shadow-xl"
               >
                 {/* Top header row */}
-                <div className="flex items-center justify-between text-xs text-slate-400 mb-2.5">
-                  <span className="font-mono text-slate-400 font-bold">
+                <div className="flex items-center justify-between text-xs text-zinc-400 mb-2.5">
+                  <span className="font-mono text-zinc-400 font-bold">
                     Match #{matchIndex} • {dateStr} at {timeStr}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded bg-court-800 border border-court-700 text-[10px] text-slate-300 font-medium">
+                    <span className="px-2 py-0.5 rounded bg-[#181822] border border-[#2a2a38] text-[10px] text-zinc-300 font-medium">
                       {match.mode === 'strict_slots' ? 'Slot-to-Slot' : 'Pool Mode'}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-court-800 border border-court-700 text-[10px] text-gator-lime font-bold">
+                    <span className="px-2 py-0.5 rounded bg-orange-500/15 border border-orange-500/30 text-[10px] text-orange-400 font-bold">
                       {match.stake} 🍾 Stake
                     </span>
                     <button
@@ -186,12 +186,12 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
                   <div
                     className={`p-2.5 rounded-xl border ${
                       aWon
-                        ? 'bg-gator-lime/10 border-gator-lime/50 text-white'
-                        : 'bg-court-900 border-court-750 text-slate-400'
+                        ? 'bg-sky-500/10 border-sky-500/50 text-white'
+                        : 'bg-[#0d0d12] border-[#22222e] text-zinc-400'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-gator-lime">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-sky-400">
                         Team A {aWon ? '🏆 WON' : ''}
                       </span>
                       {match.scoreA !== undefined && (
@@ -200,13 +200,13 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-xs font-bold text-slate-200">
+                    <div className="text-xs font-bold text-zinc-200">
                       <div className="truncate">
-                        <span className="text-[10px] text-slate-400 mr-1">S1:</span>
+                        <span className="text-[10px] text-zinc-400 mr-1">S1:</span>
                         {a1}
                       </div>
                       <div className="truncate">
-                        <span className="text-[10px] text-slate-400 mr-1">S2:</span>
+                        <span className="text-[10px] text-zinc-400 mr-1">S2:</span>
                         {a2}
                       </div>
                     </div>
@@ -216,12 +216,12 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
                   <div
                     className={`p-2.5 rounded-xl border ${
                       !aWon
-                        ? 'bg-gator-orange/10 border-gator-orange/50 text-white'
-                        : 'bg-court-900 border-court-750 text-slate-400'
+                        ? 'bg-orange-500/10 border-orange-500/50 text-white'
+                        : 'bg-[#0d0d12] border-[#22222e] text-zinc-400'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-gator-orange">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-orange-400">
                         Team B {!aWon ? '🏆 WON' : ''}
                       </span>
                       {match.scoreB !== undefined && (
@@ -230,13 +230,13 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-xs font-bold text-slate-200">
+                    <div className="text-xs font-bold text-zinc-200">
                       <div className="truncate">
-                        <span className="text-[10px] text-slate-400 mr-1">S1:</span>
+                        <span className="text-[10px] text-zinc-400 mr-1">S1:</span>
                         {b1}
                       </div>
                       <div className="truncate">
-                        <span className="text-[10px] text-slate-400 mr-1">S2:</span>
+                        <span className="text-[10px] text-zinc-400 mr-1">S2:</span>
                         {b2}
                       </div>
                     </div>
@@ -244,8 +244,8 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
                 </div>
 
                 {/* Debts generated */}
-                <div className="bg-[#0b1410] border border-court-750 rounded-xl p-2.5 text-xs">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                <div className="bg-[#0d0d12] border border-[#22222e] rounded-xl p-2.5 text-xs">
+                  <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block mb-1">
                     Debts Generated
                   </span>
                   <div className="space-y-1">
@@ -255,11 +255,11 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
                       return (
                         <div
                           key={dIdx}
-                          className="flex items-center justify-between text-slate-300 font-medium"
+                          className="flex items-center justify-between text-zinc-300 font-medium"
                         >
-                          <span className="text-gator-orange font-bold">{debtor}</span>
-                          <span className="text-slate-400 text-[10px]">owes</span>
-                          <span className="text-gator-lime font-bold">{creditor}</span>
+                          <span className="text-orange-400 font-bold">{debtor}</span>
+                          <span className="text-zinc-500 text-[10px]">owes</span>
+                          <span className="text-sky-400 font-bold">{creditor}</span>
                           <span className="font-mono font-bold text-white">
                             {d.amount} 🍾
                           </span>

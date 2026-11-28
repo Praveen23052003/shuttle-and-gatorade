@@ -9,7 +9,8 @@ import {
   Info, 
   ArrowRightLeft,
   Users,
-  Check
+  Check,
+  UserPlus
 } from 'lucide-react';
 
 interface MatchSetupProps {
@@ -32,6 +33,7 @@ interface MatchSetupProps {
     sideBets?: DebtRecord[];
   }) => void;
   onOpenRoster: () => void;
+  onAddPlayer?: (name: string) => boolean;
 }
 
 export const MatchSetup: React.FC<MatchSetupProps> = ({
@@ -42,6 +44,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
   onClearSessionPlayers,
   onRecordMatch,
   onOpenRoster,
+  onAddPlayer,
 }) => {
   const activePlayers = useMemo(() => players.filter((p) => !p.archived), [players]);
 
@@ -56,6 +59,32 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
     if (!id) return undefined;
     return activePlayers.find((p) => p.id === id);
   }, [activePlayers]);
+
+  // Quick name adder state
+  const [showQuickAdd, setShowQuickAdd] = useState<boolean>(false);
+  const [quickName, setQuickName] = useState<string>('');
+  const [quickAddError, setQuickAddError] = useState<string | null>(null);
+
+  const handleQuickAddSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = quickName.trim();
+    if (!trimmed) {
+      setQuickAddError('Please enter a name.');
+      return;
+    }
+
+    if (onAddPlayer) {
+      const success = onAddPlayer(trimmed);
+      if (!success) {
+        setQuickAddError('Player already exists.');
+        return;
+      }
+    }
+
+    setQuickName('');
+    setQuickAddError(null);
+    setShowQuickAdd(false);
+  };
 
   // Active court inputs: purely for the currently on court match
   const [a1, setA1] = useState<string>('');
@@ -179,35 +208,92 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
 
   return (
     <div className="max-w-xl mx-auto px-4 py-4 pb-24 md:pb-8">
-      {/* 1. Session Attendance Bar */}
-      <div className="bg-[#111f1a] border border-court-700 rounded-2xl p-3.5 mb-4 shadow-lg">
+      {/* 1. Session Attendance Bar with Name Adder */}
+      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-3.5 mb-4 shadow-xl">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-gator-lime" />
+            <Users className="w-4 h-4 text-orange-400" />
             <span className="text-xs font-bold text-white uppercase tracking-wider">
               Session Attendance ({sessionPlayers.length} Present)
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[11px]">
+          <div className="flex items-center gap-2 text-[11px]">
+            {onAddPlayer && !showQuickAdd && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickAddError(null);
+                  setShowQuickAdd(true);
+                }}
+                className="flex items-center gap-1 text-orange-400 hover:text-orange-300 font-extrabold bg-[#1c1c26] hover:bg-[#252534] px-2.5 py-1 rounded-lg border border-orange-500/30 transition-all active:scale-95 shadow-sm"
+                title="Add a new player to roster and attendance"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>+ Add Name</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onSelectAllSessionPlayers}
-              className="text-gator-lime hover:underline font-bold"
+              className="text-orange-400 hover:underline font-bold"
             >
               All ({activePlayers.length})
             </button>
-            <span className="text-slate-600">|</span>
+            <span className="text-zinc-600">|</span>
             <button
               type="button"
               onClick={onClearSessionPlayers}
-              className="text-slate-400 hover:text-white"
+              className="text-zinc-400 hover:text-white"
             >
               Clear
             </button>
           </div>
         </div>
 
+        {/* Inline Quick Add Form */}
+        {showQuickAdd && (
+          <form onSubmit={handleQuickAddSubmit} className="mb-3 p-2.5 rounded-xl bg-[#0d0d12] border border-orange-500/40 animate-in fade-in duration-150">
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                autoFocus
+                value={quickName}
+                onChange={(e) => {
+                  setQuickName(e.target.value);
+                  setQuickAddError(null);
+                }}
+                placeholder="Enter player name (e.g. Ramesh)..."
+                className="flex-1 bg-[#181822] border border-[#2e2e40] rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500 min-h-[38px]"
+              />
+              <button
+                type="submit"
+                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white font-extrabold text-xs shadow-md transition-all active:scale-95 min-h-[38px]"
+              >
+                Add &amp; Check In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowQuickAdd(false);
+                  setQuickName('');
+                  setQuickAddError(null);
+                }}
+                className="px-2.5 py-1.5 rounded-xl bg-[#1e1e28] text-zinc-400 hover:text-white text-xs min-h-[38px] transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+            {quickAddError && (
+              <p className="text-[11px] text-red-400 mt-1.5 font-medium pl-1">
+                {quickAddError}
+              </p>
+            )}
+          </form>
+        )}
+
+        {/* Player Chips */}
         <div className="flex flex-wrap gap-1.5">
           {activePlayers.map((p) => {
             const isSelected = selectedSessionPlayerIds.includes(p.id);
@@ -218,8 +304,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 onClick={() => onToggleSessionPlayer(p.id)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 min-h-[36px] ${
                   isSelected
-                    ? 'bg-gator-lime text-black font-extrabold shadow-sm'
-                    : 'bg-[#0b1410] text-slate-400 border border-court-750 hover:border-court-600'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black shadow-[0_2px_10px_rgba(249,115,22,0.35)] scale-[1.02]'
+                    : 'bg-[#0d0d12] text-zinc-400 border border-[#232330] hover:border-[#38384d] hover:text-white'
                 }`}
               >
                 {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -242,43 +328,43 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         {/* Match Header Indicator */}
         <div className="flex items-center justify-between px-1">
           <span className="text-sm font-extrabold text-white flex items-center gap-2">
-            <Zap className="w-4 h-4 text-gator-lime" />
+            <Zap className="w-4 h-4 text-orange-400" />
             <span>Currently on Court</span>
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handleSwapTeams}
-              className="text-[11px] font-bold text-slate-400 hover:text-gator-lime flex items-center gap-1 bg-[#111f1a] px-2.5 py-1 rounded-lg border border-court-700 transition-all active:scale-95"
+              className="text-[11px] font-bold text-zinc-400 hover:text-orange-400 flex items-center gap-1 bg-[#121217] px-2.5 py-1 rounded-lg border border-[#2a2a38] transition-all active:scale-95"
               title="Swap Team A and Team B sides"
             >
               <ArrowRightLeft className="w-3 h-3" />
               <span>Swap Sides</span>
             </button>
-            <span className="text-[10px] text-slate-400 font-mono bg-court-800 px-2 py-0.5 rounded border border-court-700">
+            <span className="text-[10px] text-zinc-400 font-mono bg-[#181822] px-2 py-0.5 rounded border border-[#2a2a38]">
               {mode === 'strict_slots' ? 'Strict Slots' : 'Pool Mode'}
             </span>
           </div>
         </div>
 
         {/* Badminton Court Visualizer Container */}
-        <div className="bg-[#111f1a] border border-court-700 rounded-2xl p-4 shadow-xl relative overflow-hidden court-pattern">
+        <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 shadow-2xl relative overflow-hidden court-pattern">
           {/* Court center line */}
-          <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[2px] bg-court-600/40 pointer-events-none" />
+          <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[2px] bg-[#2a2a38] pointer-events-none" />
 
           <div className="grid grid-cols-2 gap-3 relative z-10">
-            {/* TEAM A */}
+            {/* TEAM A (Sky Blue Theme) */}
             <div className={`p-3.5 rounded-xl border transition-all ${
               winner === 'teamA' 
-                ? 'bg-[#162923]/90 border-gator-lime/80 shadow-lime-glow' 
-                : 'bg-[#0d1713]/80 border-court-700'
+                ? 'bg-[#0f1f2e] border-sky-500 shadow-sky-glow' 
+                : 'bg-[#0d0d12] border-[#22222e]'
             }`}>
               <div className="flex items-center justify-between mb-2.5">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-gator-lime flex items-center gap-1">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-sky-400 flex items-center gap-1">
                   🏸 Team A
                 </span>
                 {winner === 'teamA' && (
-                  <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-gator-lime text-black">
+                  <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-sky-500 text-black">
                     WINNER
                   </span>
                 )}
@@ -286,10 +372,10 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
 
               {/* Slot 1 */}
               <div className="mb-2.5">
-                <label className="block text-[11px] font-bold text-slate-300 mb-1 flex items-center justify-between">
+                <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
                   <span>Slot 1</span>
                   {mode === 'strict_slots' && (
-                    <span className="text-[10px] text-gator-lime font-mono">
+                    <span className="text-[10px] text-sky-400 font-mono">
                       vs B1 ({useIndividualStakes ? slot1Stake : baseStake} 🍾)
                     </span>
                   )}
@@ -298,7 +384,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                   aria-label="Team A Slot 1 Player"
                   value={a1}
                   onChange={(e) => setA1(e.target.value)}
-                  className="w-full bg-[#0b1410] border border-court-600 rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-gator-lime transition-colors min-h-[44px]"
+                  className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-sky-500 transition-colors min-h-[44px]"
                 >
                   <option value="" disabled>Select Player</option>
                   {activePlayers.map((p) => (
@@ -311,10 +397,10 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
 
               {/* Slot 2 */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-300 mb-1 flex items-center justify-between">
+                <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
                   <span>Slot 2</span>
                   {mode === 'strict_slots' && (
-                    <span className="text-[10px] text-gator-lime font-mono">
+                    <span className="text-[10px] text-sky-400 font-mono">
                       vs B2 ({useIndividualStakes ? slot2Stake : baseStake} 🍾)
                     </span>
                   )}
@@ -323,7 +409,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                   aria-label="Team A Slot 2 Player"
                   value={a2}
                   onChange={(e) => setA2(e.target.value)}
-                  className="w-full bg-[#0b1410] border border-court-600 rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-gator-lime transition-colors min-h-[44px]"
+                  className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-sky-500 transition-colors min-h-[44px]"
                 >
                   <option value="" disabled>Select Player</option>
                   {activePlayers.map((p) => (
@@ -335,18 +421,18 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               </div>
             </div>
 
-            {/* TEAM B */}
+            {/* TEAM B (Sunset Orange Theme) */}
             <div className={`p-3.5 rounded-xl border transition-all ${
               winner === 'teamB' 
-                ? 'bg-[#291e16]/90 border-gator-orange/80 shadow-orange-glow' 
-                : 'bg-[#0d1713]/80 border-court-700'
+                ? 'bg-[#29160d] border-orange-500 shadow-orange-glow' 
+                : 'bg-[#0d0d12] border-[#22222e]'
             }`}>
               <div className="flex items-center justify-between mb-2.5">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-gator-orange flex items-center gap-1">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-orange-400 flex items-center gap-1">
                   🏸 Team B
                 </span>
                 {winner === 'teamB' && (
-                  <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-gator-orange text-black">
+                  <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-orange-500 text-black">
                     WINNER
                   </span>
                 )}
@@ -354,10 +440,10 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
 
               {/* Slot 1 */}
               <div className="mb-2.5">
-                <label className="block text-[11px] font-bold text-slate-300 mb-1 flex items-center justify-between">
+                <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
                   <span>Slot 1</span>
                   {mode === 'strict_slots' && (
-                    <span className="text-[10px] text-gator-orange font-mono">
+                    <span className="text-[10px] text-orange-400 font-mono">
                       vs A1 ({useIndividualStakes ? slot1Stake : baseStake} 🍾)
                     </span>
                   )}
@@ -366,7 +452,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                   aria-label="Team B Slot 1 Player"
                   value={b1}
                   onChange={(e) => setB1(e.target.value)}
-                  className="w-full bg-[#0b1410] border border-court-600 rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-gator-orange transition-colors min-h-[44px]"
+                  className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-orange-500 transition-colors min-h-[44px]"
                 >
                   <option value="" disabled>Select Player</option>
                   {activePlayers.map((p) => (
@@ -379,10 +465,10 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
 
               {/* Slot 2 */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-300 mb-1 flex items-center justify-between">
+                <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
                   <span>Slot 2</span>
                   {mode === 'strict_slots' && (
-                    <span className="text-[10px] text-gator-orange font-mono">
+                    <span className="text-[10px] text-orange-400 font-mono">
                       vs A2 ({useIndividualStakes ? slot2Stake : baseStake} 🍾)
                     </span>
                   )}
@@ -391,7 +477,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                   aria-label="Team B Slot 2 Player"
                   value={b2}
                   onChange={(e) => setB2(e.target.value)}
-                  className="w-full bg-[#0b1410] border border-court-600 rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-gator-orange transition-colors min-h-[44px]"
+                  className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-orange-500 transition-colors min-h-[44px]"
                 >
                   <option value="" disabled>Select Player</option>
                   {activePlayers.map((p) => (
@@ -406,40 +492,40 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         </div>
 
         {/* Stakes Configuration Card */}
-        <div className="bg-[#111f1a] border border-court-700 rounded-xl p-3.5 space-y-3">
+        <div className="bg-[#121217] border border-[#2a2a38] rounded-xl p-3.5 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-              <Wine className="w-4 h-4 text-gator-orange" />
+              <Wine className="w-4 h-4 text-orange-400" />
               <span>Gatorade Stakes</span>
             </div>
 
             <button
               type="button"
               onClick={() => setUseIndividualStakes((prev) => !prev)}
-              className="text-[11px] text-gator-lime hover:underline font-bold"
+              className="text-[11px] text-orange-400 hover:text-orange-300 hover:underline font-bold"
             >
               {useIndividualStakes ? 'Switch to Unified Stake' : 'Split Stakes by Slot'}
             </button>
           </div>
 
           {!useIndividualStakes ? (
-            <div className="flex items-center justify-between bg-[#0b1410] p-2.5 rounded-lg border border-court-750">
-              <span className="text-xs text-slate-300">Base Stake / Matchup</span>
+            <div className="flex items-center justify-between bg-[#0d0d12] p-2.5 rounded-lg border border-[#22222e]">
+              <span className="text-xs text-zinc-300">Base Stake / Matchup</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setBaseStake((prev) => Math.max(1, prev - 1))}
-                  className="w-8 h-8 rounded-lg bg-court-800 hover:bg-court-700 text-white font-black flex items-center justify-center min-h-[40px] min-w-[40px]"
+                  className="w-8 h-8 rounded-lg bg-[#181822] hover:bg-[#252534] border border-[#2a2a38] text-white font-black flex items-center justify-center min-h-[40px] min-w-[40px] transition-all"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
-                <span className="w-8 text-center font-black text-sm text-gator-lime">
+                <span className="w-8 text-center font-black text-sm text-orange-400">
                   {baseStake} 🍾
                 </span>
                 <button
                   type="button"
                   onClick={() => setBaseStake((prev) => Math.min(10, prev + 1))}
-                  className="w-8 h-8 rounded-lg bg-court-800 hover:bg-court-700 text-white font-black flex items-center justify-center min-h-[40px] min-w-[40px]"
+                  className="w-8 h-8 rounded-lg bg-[#181822] hover:bg-[#252534] border border-[#2a2a38] text-white font-black flex items-center justify-center min-h-[40px] min-w-[40px] transition-all"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
@@ -447,46 +533,46 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
             </div>
           ) : (
             <div className="space-y-2">
-              <div className="flex items-center justify-between bg-[#0b1410] p-2 rounded-lg border border-court-750">
-                <span className="text-xs text-slate-300">Slot 1 Stake (A1 vs B1)</span>
+              <div className="flex items-center justify-between bg-[#0d0d12] p-2 rounded-lg border border-[#22222e]">
+                <span className="text-xs text-zinc-300">Slot 1 Stake (A1 vs B1)</span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setSlot1Stake((prev) => Math.max(1, prev - 1))}
-                    className="w-8 h-8 rounded-lg bg-court-800 hover:bg-court-700 text-white font-black flex items-center justify-center min-h-[40px] min-w-[40px]"
+                    className="w-8 h-8 rounded-lg bg-[#181822] hover:bg-[#252534] border border-[#2a2a38] text-white font-black flex items-center justify-center min-h-[40px] min-w-[40px]"
                   >
                     -
                   </button>
-                  <span className="w-8 text-center font-black text-sm text-gator-lime">
+                  <span className="w-8 text-center font-black text-sm text-sky-400">
                     {slot1Stake} 🍾
                   </span>
                   <button
                     type="button"
                     onClick={() => setSlot1Stake((prev) => Math.min(10, prev + 1))}
-                    className="w-8 h-8 rounded-lg bg-court-800 hover:bg-court-700 text-white font-black flex items-center justify-center min-h-[40px] min-w-[40px]"
+                    className="w-8 h-8 rounded-lg bg-[#181822] hover:bg-[#252534] border border-[#2a2a38] text-white font-black flex items-center justify-center min-h-[40px] min-w-[40px]"
                   >
                     +
                   </button>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between bg-[#0b1410] p-2 rounded-lg border border-court-750">
-                <span className="text-xs text-slate-300">Slot 2 Stake (A2 vs B2)</span>
+              <div className="flex items-center justify-between bg-[#0d0d12] p-2 rounded-lg border border-[#22222e]">
+                <span className="text-xs text-zinc-300">Slot 2 Stake (A2 vs B2)</span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setSlot2Stake((prev) => Math.max(1, prev - 1))}
-                    className="w-8 h-8 rounded-lg bg-court-800 hover:bg-court-700 text-white font-black flex items-center justify-center min-h-[40px] min-w-[40px]"
+                    className="w-8 h-8 rounded-lg bg-[#181822] hover:bg-[#252534] border border-[#2a2a38] text-white font-black flex items-center justify-center min-h-[40px] min-w-[40px]"
                   >
                     -
                   </button>
-                  <span className="w-8 text-center font-black text-sm text-gator-orange">
+                  <span className="w-8 text-center font-black text-sm text-orange-400">
                     {slot2Stake} 🍾
                   </span>
                   <button
                     type="button"
                     onClick={() => setSlot2Stake((prev) => Math.min(10, prev + 1))}
-                    className="w-8 h-8 rounded-lg bg-court-800 hover:bg-court-700 text-white font-black flex items-center justify-center min-h-[40px] min-w-[40px]"
+                    className="w-8 h-8 rounded-lg bg-[#181822] hover:bg-[#252534] border border-[#2a2a38] text-white font-black flex items-center justify-center min-h-[40px] min-w-[40px]"
                   >
                     +
                   </button>
@@ -496,24 +582,24 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
           )}
 
           {/* Bet Mode Selector */}
-          <div className="pt-2 border-t border-court-800">
+          <div className="pt-2 border-t border-[#22222e]">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-bold text-slate-300 flex items-center gap-1">
-                <Zap className="w-3.5 h-3.5 text-gator-orange" />
+              <span className="text-xs font-bold text-zinc-300 flex items-center gap-1">
+                <Zap className="w-3.5 h-3.5 text-orange-400" />
                 Betting Mode
               </span>
-              <span className="text-[10px] text-slate-400 font-mono">
+              <span className="text-[10px] text-zinc-400 font-mono">
                 {mode === 'strict_slots' ? 'Strict Slot-to-Slot' : 'Pool Mode'}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-1.5 bg-[#0b1410] p-1 rounded-lg border border-court-750">
+            <div className="grid grid-cols-2 gap-1.5 bg-[#0d0d12] p-1 rounded-lg border border-[#22222e]">
               <button
                 type="button"
                 onClick={() => setMode('strict_slots')}
                 className={`py-2 px-2 rounded-md text-[11px] font-bold transition-all min-h-[40px] flex items-center justify-center ${
                   mode === 'strict_slots'
-                    ? 'bg-gator-lime text-black shadow-sm font-extrabold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm font-extrabold'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 Strict Slot-to-Slot
@@ -523,8 +609,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 onClick={() => setMode('pool')}
                 className={`py-2 px-2 rounded-md text-[11px] font-bold transition-all min-h-[40px] flex items-center justify-center ${
                   mode === 'pool'
-                    ? 'bg-gator-lime text-black shadow-sm font-extrabold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm font-extrabold'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 Pool Mode
@@ -533,15 +619,15 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
           </div>
 
           {/* Side Bets / Extra Bets */}
-          <div className="pt-2 border-t border-court-800">
+          <div className="pt-2 border-t border-[#22222e]">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-bold text-slate-300">
+              <span className="text-xs font-bold text-zinc-300">
                 Extra Side Bets ({sideBets.length})
               </span>
               <button
                 type="button"
                 onClick={() => setShowAddSideBet((prev) => !prev)}
-                className="text-[11px] text-gator-lime hover:underline font-bold"
+                className="text-[11px] text-orange-400 hover:underline font-bold"
               >
                 {showAddSideBet ? 'Cancel' : '+ Add Side Bet'}
               </button>
@@ -555,11 +641,11 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                   return (
                     <div
                       key={idx}
-                      className="flex items-center justify-between text-xs bg-[#0b1410] p-2 rounded-lg border border-court-750"
+                      className="flex items-center justify-between text-xs bg-[#0d0d12] p-2 rounded-lg border border-[#22222e]"
                     >
-                      <span className="text-slate-200">
+                      <span className="text-zinc-200">
                         <strong>{dName}</strong> owes <strong>{cName}</strong>: {sb.amount} 🍾
-                        {sb.reason && <span className="text-slate-400 ml-1">({sb.reason})</span>}
+                        {sb.reason && <span className="text-zinc-400 ml-1">({sb.reason})</span>}
                       </span>
                       <button
                         type="button"
@@ -575,14 +661,14 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
             )}
 
             {showAddSideBet && (
-              <div className="p-3 rounded-lg bg-[#0b1410] border border-court-700 space-y-2 mt-2">
+              <div className="p-3 rounded-lg bg-[#0d0d12] border border-[#2a2a38] space-y-2 mt-2">
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[10px] text-slate-400 mb-1">Debtor (Owes)</label>
+                    <label className="block text-[10px] text-zinc-400 mb-1">Debtor (Owes)</label>
                     <select
                       value={sideDebtor}
                       onChange={(e) => setSideDebtor(e.target.value)}
-                      className="w-full bg-[#111f1a] border border-court-600 rounded-lg p-1.5 text-xs text-white"
+                      className="w-full bg-[#181822] border border-[#2e2e40] rounded-lg p-1.5 text-xs text-white"
                     >
                       <option value="">Select Debtor</option>
                       {activePlayers.map((p) => (
@@ -593,11 +679,11 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400 mb-1">Creditor (Receives)</label>
+                    <label className="block text-[10px] text-zinc-400 mb-1">Creditor (Receives)</label>
                     <select
                       value={sideCreditor}
                       onChange={(e) => setSideCreditor(e.target.value)}
-                      className="w-full bg-[#111f1a] border border-court-600 rounded-lg p-1.5 text-xs text-white"
+                      className="w-full bg-[#181822] border border-[#2e2e40] rounded-lg p-1.5 text-xs text-white"
                     >
                       <option value="">Select Creditor</option>
                       {activePlayers.map((p) => (
@@ -611,23 +697,23 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
 
                 <div className="flex gap-2 items-center">
                   <div className="w-24">
-                    <label className="block text-[10px] text-slate-400 mb-1">Amount 🍾</label>
+                    <label className="block text-[10px] text-zinc-400 mb-1">Amount 🍾</label>
                     <input
                       type="number"
                       min="1"
                       value={sideAmount}
                       onChange={(e) => setSideAmount(parseInt(e.target.value, 10) || 1)}
-                      className="w-full bg-[#111f1a] border border-court-600 rounded-lg p-1.5 text-xs text-white"
+                      className="w-full bg-[#181822] border border-[#2e2e40] rounded-lg p-1.5 text-xs text-white"
                     />
                   </div>
                   <div className="flex-1">
-                    <label className="block text-[10px] text-slate-400 mb-1">Reason (Optional)</label>
+                    <label className="block text-[10px] text-zinc-400 mb-1">Reason (Optional)</label>
                     <input
                       type="text"
                       placeholder="e.g. Smashed into net bet"
                       value={sideNote}
                       onChange={(e) => setSideNote(e.target.value)}
-                      className="w-full bg-[#111f1a] border border-court-600 rounded-lg p-1.5 text-xs text-white"
+                      className="w-full bg-[#181822] border border-[#2e2e40] rounded-lg p-1.5 text-xs text-white"
                     />
                   </div>
                 </div>
@@ -635,7 +721,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 <button
                   type="button"
                   onClick={handleAddSideBet}
-                  className="w-full py-2 rounded-lg bg-court-700 hover:bg-court-600 text-xs font-bold text-white min-h-[44px]"
+                  className="w-full py-2 rounded-lg bg-[#252534] hover:bg-[#303042] border border-[#3b3b50] text-xs font-bold text-white min-h-[44px]"
                 >
                   Save Side Bet
                 </button>
@@ -645,10 +731,10 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         </div>
 
         {/* Optional Score & Notes */}
-        <div className="bg-[#111f1a] border border-court-700 rounded-xl p-3 space-y-2.5">
+        <div className="bg-[#121217] border border-[#2a2a38] rounded-xl p-3 space-y-2.5">
           <div className="flex items-center gap-3">
             <div className="flex-1">
-              <label className="block text-[10px] font-bold text-slate-400 mb-1">Score (Team A)</label>
+              <label className="block text-[10px] font-bold text-zinc-400 mb-1">Score (Team A)</label>
               <input
                 type="number"
                 min="0"
@@ -656,12 +742,12 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 value={scoreA}
                 onChange={(e) => setScoreA(e.target.value)}
                 placeholder="21"
-                className="w-full bg-[#0b1410] border border-court-600 rounded-lg px-3 py-2 text-xs font-bold text-white text-center focus:outline-none focus:border-gator-lime min-h-[44px]"
+                className="w-full bg-[#0d0d12] border border-[#2a2a38] rounded-lg px-3 py-2 text-xs font-bold text-white text-center focus:outline-none focus:border-sky-500 min-h-[44px]"
               />
             </div>
-            <span className="text-slate-500 font-bold mt-4">:</span>
+            <span className="text-zinc-600 font-bold mt-4">:</span>
             <div className="flex-1">
-              <label className="block text-[10px] font-bold text-slate-400 mb-1">Score (Team B)</label>
+              <label className="block text-[10px] font-bold text-zinc-400 mb-1">Score (Team B)</label>
               <input
                 type="number"
                 min="0"
@@ -669,7 +755,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 value={scoreB}
                 onChange={(e) => setScoreB(e.target.value)}
                 placeholder="18"
-                className="w-full bg-[#0b1410] border border-court-600 rounded-lg px-3 py-2 text-xs font-bold text-white text-center focus:outline-none focus:border-gator-orange min-h-[44px]"
+                className="w-full bg-[#0d0d12] border border-[#2a2a38] rounded-lg px-3 py-2 text-xs font-bold text-white text-center focus:outline-none focus:border-orange-500 min-h-[44px]"
               />
             </div>
           </div>
@@ -680,14 +766,14 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Match notes (e.g. Final decider smash point)"
-              className="w-full bg-[#0b1410] border border-court-600 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-court-500 min-h-[44px]"
+              className="w-full bg-[#0d0d12] border border-[#2a2a38] rounded-lg px-3 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-500 min-h-[44px]"
             />
           </div>
         </div>
 
         {/* Winner Selector Buttons */}
         <div>
-          <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
+          <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">
             Select Winning Team
           </label>
           <div className="grid grid-cols-2 gap-3">
@@ -696,8 +782,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               onClick={() => setWinner('teamA')}
               className={`py-3.5 px-4 rounded-xl border text-sm font-extrabold flex items-center justify-center gap-2 transition-all min-h-[48px] active:scale-98 ${
                 winner === 'teamA'
-                  ? 'bg-gator-lime text-black border-gator-lime shadow-lime-glow font-black'
-                  : 'bg-[#111f1a] border-court-700 text-slate-300 hover:border-court-600'
+                  ? 'bg-sky-500 text-white border-sky-400 shadow-sky-glow font-black'
+                  : 'bg-[#121217] border-[#2a2a38] text-zinc-300 hover:border-zinc-600'
               }`}
             >
               <Trophy className="w-5 h-5 stroke-[2.5]" />
@@ -709,8 +795,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               onClick={() => setWinner('teamB')}
               className={`py-3.5 px-4 rounded-xl border text-sm font-extrabold flex items-center justify-center gap-2 transition-all min-h-[48px] active:scale-98 ${
                 winner === 'teamB'
-                  ? 'bg-gator-orange text-black border-gator-orange shadow-orange-glow font-black'
-                  : 'bg-[#111f1a] border-court-700 text-slate-300 hover:border-court-600'
+                  ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white border-orange-400 shadow-orange-glow font-black'
+                  : 'bg-[#121217] border-[#2a2a38] text-zinc-300 hover:border-zinc-600'
               }`}
             >
               <Trophy className="w-5 h-5 stroke-[2.5]" />
@@ -722,7 +808,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         {/* Submit Match Button */}
         <button
           type="submit"
-          className="w-full py-4 px-6 rounded-xl bg-gradient-to-r from-gator-lime via-lime-400 to-emerald-400 text-black font-black text-sm uppercase tracking-wider shadow-lime-glow hover:brightness-105 active:scale-98 transition-all flex items-center justify-center gap-2 min-h-[52px]"
+          className="w-full py-4 px-6 rounded-xl bg-gradient-to-r from-orange-500 via-amber-500 to-orange-500 text-white font-black text-sm uppercase tracking-wider shadow-orange-glow hover:brightness-110 active:scale-98 transition-all flex items-center justify-center gap-2 min-h-[52px]"
         >
           <Zap className="w-5 h-5 stroke-[2.5]" />
           <span>Record Match Result &amp; Update Ledger 🏸</span>
@@ -733,7 +819,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
           <button
             type="button"
             onClick={onOpenRoster}
-            className="text-xs text-slate-400 hover:text-gator-lime transition-colors underline"
+            className="text-xs text-zinc-400 hover:text-orange-400 transition-colors underline"
           >
             Manage Player Roster ({activePlayers.length} total active players)
           </button>

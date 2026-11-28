@@ -8,30 +8,36 @@ export default {
     extend: {
       colors: {
         court: {
-          950: '#060b08',
-          900: '#0b1410',
-          850: '#111f1a',
-          800: '#162923',
-          750: '#1c342c',
-          700: '#223d34',
-          600: '#2e5347',
-          500: '#3e6f5f',
+          950: '#050507',
+          900: '#09090b', // True sleek obsidian black
+          850: '#121217', // Modern titanium card background
+          800: '#181822', // Subtle secondary surface
+          750: '#20202c', // Inset wells / inputs
+          700: '#2a2a38', // Elegant neutral borders
+          600: '#3b3b4f', // Interactive borders
+          500: '#52526c',
         },
         gator: {
-          lime: '#a3e635',
-          'lime-hover': '#bef264',
-          'lime-dim': 'rgba(163, 230, 53, 0.15)',
-          orange: '#fb923c',
-          'orange-hover': '#fdba74',
-          'orange-dim': 'rgba(251, 146, 60, 0.15)',
+          orange: '#f97316',
+          'orange-hover': '#fb923c',
+          'orange-dim': 'rgba(249, 115, 22, 0.15)',
+          amber: '#f59e0b',
+          'amber-hover': '#fbbf24',
+          sky: '#0ea5e9',
+          'sky-hover': '#38bdf8',
+          'sky-dim': 'rgba(14, 165, 233, 0.15)',
+          lime: '#f97316', // Remapped to vibrant Gatorade orange
+          'lime-hover': '#fb923c',
+          'lime-dim': 'rgba(249, 115, 22, 0.15)',
         }
       },
       fontFamily: {
         sans: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        'lime-glow': '0 0 20px -3px rgba(163, 230, 53, 0.25)',
-        'orange-glow': '0 0 20px -3px rgba(251, 146, 60, 0.25)',
+        'orange-glow': '0 0 25px -3px rgba(249, 115, 22, 0.4)',
+        'lime-glow': '0 0 25px -3px rgba(249, 115, 22, 0.4)',
+        'sky-glow': '0 0 25px -3px rgba(14, 165, 233, 0.4)',
       }
     },
   },

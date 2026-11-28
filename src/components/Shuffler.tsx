@@ -7,7 +7,8 @@ import {
   Clock, 
   Sparkles,
   RefreshCw,
-  UserCheck
+  UserCheck,
+  UserPlus
 } from 'lucide-react';
 
 interface ShufflerProps {
@@ -17,6 +18,7 @@ interface ShufflerProps {
   onSelectAllSessionPlayers: () => void;
   onClearSessionPlayers: () => void;
   onOpenRoster?: () => void;
+  onAddPlayer?: (name: string) => boolean;
 }
 
 interface TeamPair {
@@ -40,6 +42,7 @@ export const Shuffler: React.FC<ShufflerProps> = ({
   onSelectAllSessionPlayers,
   onClearSessionPlayers,
   onOpenRoster,
+  onAddPlayer,
 }) => {
   const activePlayers = useMemo(() => players.filter((p) => !p.archived), [players]);
 
@@ -53,6 +56,32 @@ export const Shuffler: React.FC<ShufflerProps> = ({
     () => (sessionPlayers.length >= 4 ? sessionPlayers : activePlayers),
     [sessionPlayers, activePlayers]
   );
+
+  // Quick name adder state
+  const [showQuickAdd, setShowQuickAdd] = useState<boolean>(false);
+  const [quickName, setQuickName] = useState<string>('');
+  const [quickAddError, setQuickAddError] = useState<string | null>(null);
+
+  const handleQuickAddSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = quickName.trim();
+    if (!trimmed) {
+      setQuickAddError('Please enter a name.');
+      return;
+    }
+
+    if (onAddPlayer) {
+      const success = onAddPlayer(trimmed);
+      if (!success) {
+        setQuickAddError('Player already exists.');
+        return;
+      }
+    }
+
+    setQuickName('');
+    setQuickAddError(null);
+    setShowQuickAdd(false);
+  };
 
   // Local shuffle state: completely isolated so it NEVER mutates "Currently on Court"
   const [shuffledMatches, setShuffledMatches] = useState<MatchLineup[]>([]);
@@ -140,10 +169,10 @@ export const Shuffler: React.FC<ShufflerProps> = ({
       <div className="flex items-center justify-between mb-4">
         <div>
           <h1 className="text-xl font-extrabold text-white tracking-tight flex items-center gap-2">
-            <Shuffle className="w-5 h-5 text-gator-lime" />
+            <Shuffle className="w-5 h-5 text-orange-400" />
             <span>Team Shuffler</span>
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-zinc-400">
             Randomly balance &amp; generate teams for present players
           </p>
         </div>
@@ -152,10 +181,10 @@ export const Shuffler: React.FC<ShufflerProps> = ({
           type="button"
           onClick={performShuffle}
           disabled={effectivePool.length < 4}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-xs transition-all min-h-[44px] active:scale-95 shadow-lime-glow ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all min-h-[44px] active:scale-95 shadow-orange-glow ${
             effectivePool.length < 4
-              ? 'bg-court-800 text-slate-500 cursor-not-allowed border border-court-700'
-              : 'bg-gradient-to-r from-gator-lime via-lime-400 to-emerald-400 text-black hover:brightness-105'
+              ? 'bg-[#181822] text-zinc-500 cursor-not-allowed border border-[#2a2a38]'
+              : 'bg-gradient-to-r from-orange-500 via-amber-500 to-orange-500 text-white hover:brightness-110'
           }`}
         >
           <RefreshCw className={`w-4 h-4 ${isAnimating ? 'animate-spin' : ''}`} />
@@ -163,35 +192,92 @@ export const Shuffler: React.FC<ShufflerProps> = ({
         </button>
       </div>
 
-      {/* 2. Session Attendance Bar */}
-      <div className="bg-[#111f1a] border border-court-700 rounded-2xl p-3.5 mb-4 shadow-lg">
+      {/* 2. Session Attendance Bar with Name Adder */}
+      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-3.5 mb-4 shadow-xl">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-gator-lime" />
+            <Users className="w-4 h-4 text-orange-400" />
             <span className="text-xs font-bold text-white uppercase tracking-wider">
               Players Present ({sessionPlayers.length} Active)
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[11px]">
+          <div className="flex items-center gap-2 text-[11px]">
+            {onAddPlayer && !showQuickAdd && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickAddError(null);
+                  setShowQuickAdd(true);
+                }}
+                className="flex items-center gap-1 text-orange-400 hover:text-orange-300 font-extrabold bg-[#1c1c26] hover:bg-[#252534] px-2.5 py-1 rounded-lg border border-orange-500/30 transition-all active:scale-95 shadow-sm"
+                title="Add a new player to roster and attendance"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>+ Add Name</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onSelectAllSessionPlayers}
-              className="text-gator-lime hover:underline font-bold"
+              className="text-orange-400 hover:underline font-bold"
             >
               All ({activePlayers.length})
             </button>
-            <span className="text-slate-600">|</span>
+            <span className="text-zinc-600">|</span>
             <button
               type="button"
               onClick={onClearSessionPlayers}
-              className="text-slate-400 hover:text-white"
+              className="text-zinc-400 hover:text-white"
             >
               Clear
             </button>
           </div>
         </div>
 
+        {/* Inline Quick Add Form */}
+        {showQuickAdd && (
+          <form onSubmit={handleQuickAddSubmit} className="mb-3 p-2.5 rounded-xl bg-[#0d0d12] border border-orange-500/40 animate-in fade-in duration-150">
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                autoFocus
+                value={quickName}
+                onChange={(e) => {
+                  setQuickName(e.target.value);
+                  setQuickAddError(null);
+                }}
+                placeholder="Enter player name (e.g. Ramesh)..."
+                className="flex-1 bg-[#181822] border border-[#2e2e40] rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500 min-h-[38px]"
+              />
+              <button
+                type="submit"
+                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white font-extrabold text-xs shadow-md transition-all active:scale-95 min-h-[38px]"
+              >
+                Add &amp; Check In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowQuickAdd(false);
+                  setQuickName('');
+                  setQuickAddError(null);
+                }}
+                className="px-2.5 py-1.5 rounded-xl bg-[#1e1e28] text-zinc-400 hover:text-white text-xs min-h-[38px] transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+            {quickAddError && (
+              <p className="text-[11px] text-red-400 mt-1.5 font-medium pl-1">
+                {quickAddError}
+              </p>
+            )}
+          </form>
+        )}
+
+        {/* Player Chips */}
         <div className="flex flex-wrap gap-1.5">
           {activePlayers.map((p) => {
             const isSelected = selectedSessionPlayerIds.includes(p.id);
@@ -202,8 +288,8 @@ export const Shuffler: React.FC<ShufflerProps> = ({
                 onClick={() => onToggleSessionPlayer(p.id)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 min-h-[36px] ${
                   isSelected
-                    ? 'bg-gator-lime text-black font-extrabold shadow-sm'
-                    : 'bg-[#0b1410] text-slate-400 border border-court-750 hover:border-court-600'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black shadow-[0_2px_10px_rgba(249,115,22,0.35)] scale-[1.02]'
+                    : 'bg-[#0d0d12] text-zinc-400 border border-[#232330] hover:border-[#38384d] hover:text-white'
                 }`}
               >
                 {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -216,19 +302,19 @@ export const Shuffler: React.FC<ShufflerProps> = ({
 
       {/* 3. Empty State if fewer than 4 players */}
       {effectivePool.length < 4 ? (
-        <div className="bg-[#111f1a] border border-court-700 rounded-2xl p-8 text-center my-6">
-          <div className="w-16 h-16 rounded-2xl bg-court-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+        <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-8 text-center my-6 shadow-xl">
+          <div className="w-16 h-16 rounded-2xl bg-[#181822] text-zinc-400 flex items-center justify-center mx-auto mb-3">
             <Users className="w-8 h-8" />
           </div>
           <h3 className="text-lg font-extrabold text-white mb-1">Need at Least 4 Players</h3>
-          <p className="text-xs text-slate-400 max-w-xs mx-auto mb-3">
+          <p className="text-xs text-zinc-400 max-w-xs mx-auto mb-3">
             Check in at least 4 players above to randomly shuffle badminton doubles teams.
           </p>
           {onOpenRoster && (
             <button
               type="button"
               onClick={onOpenRoster}
-              className="px-4 py-2 rounded-xl bg-court-800 border border-court-600 text-gator-lime text-xs font-bold hover:bg-court-750"
+              className="px-4 py-2 rounded-xl bg-[#1c1c26] border border-[#2a2a38] text-orange-400 text-xs font-bold hover:bg-[#252534] transition-all"
             >
               Manage Player Roster
             </button>
@@ -238,14 +324,14 @@ export const Shuffler: React.FC<ShufflerProps> = ({
         /* 4. Shuffled Teams & Matches Display */
         <div className="space-y-4">
           {/* Informational Pill */}
-          <div className="flex items-center justify-between text-xs px-1 text-slate-400">
+          <div className="flex items-center justify-between text-xs px-1 text-zinc-400">
             <span className="flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-gator-lime" />
+              <Sparkles className="w-3.5 h-3.5 text-orange-400" />
               <span>
                 Generated from <strong>{effectivePool.length} players</strong> (Shuffle #{shuffleCount})
               </span>
             </span>
-            <span className="text-[11px] font-mono text-slate-500">
+            <span className="text-[11px] font-mono text-zinc-500">
               Isolated from Live Court
             </span>
           </div>
@@ -254,19 +340,19 @@ export const Shuffler: React.FC<ShufflerProps> = ({
           {shuffledMatches.map((match) => (
             <div
               key={match.matchIndex}
-              className={`bg-[#111f1a] border rounded-2xl p-4 shadow-xl transition-all ${
+              className={`bg-[#121217] border rounded-2xl p-4 shadow-xl transition-all ${
                 match.matchIndex === 1
-                  ? 'border-gator-lime/60 shadow-lime-glow/20'
-                  : 'border-court-700'
+                  ? 'border-orange-500/50 shadow-[0_0_20px_rgba(249,115,22,0.15)]'
+                  : 'border-[#2a2a38]'
               }`}
             >
               {/* Match Header */}
-              <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-court-700/80">
+              <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-[#22222e]">
                 <div className="flex items-center gap-2">
                   <div className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs ${
                     match.matchIndex === 1
-                      ? 'bg-gator-lime text-black'
-                      : 'bg-court-800 text-slate-300'
+                      ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white'
+                      : 'bg-[#181822] text-zinc-300'
                   }`}>
                     {match.matchIndex}
                   </div>
@@ -275,43 +361,43 @@ export const Shuffler: React.FC<ShufflerProps> = ({
                   </h3>
                 </div>
 
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-court-800 text-slate-300 font-mono border border-court-700">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#181822] text-zinc-300 font-mono border border-[#2a2a38]">
                   Doubles
                 </span>
               </div>
 
-              {/* Matchup Grid: Team A vs Team B */}
+              {/* Matchup Grid: Team A (Sky Blue) vs Team B (Sunset Orange) */}
               <div className="grid grid-cols-2 gap-3 relative">
                 {/* VS Badge Center */}
-                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-[#0b1410] border border-court-600 flex items-center justify-center text-[10px] font-black text-amber-400 shadow-md">
+                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-[#0d0d12] border border-[#2a2a38] flex items-center justify-center text-[10px] font-black text-amber-400 shadow-md">
                   VS
                 </div>
 
                 {/* Team A */}
-                <div className="bg-[#0b1410] border border-court-750 rounded-xl p-3 text-center">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-gator-lime mb-1.5 flex items-center justify-center gap-1">
+                <div className="bg-[#0d0d12] border border-[#20202c] rounded-xl p-3 text-center">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-sky-400 mb-1.5 flex items-center justify-center gap-1">
                     <span>🏸 {match.teamA.teamLabel}</span>
                   </div>
                   <div className="space-y-1">
-                    <div className="text-xs font-black text-white bg-court-850 py-1.5 px-2 rounded-lg border border-court-750">
+                    <div className="text-xs font-black text-white bg-[#15151c] py-1.5 px-2 rounded-lg border border-[#232330]">
                       {match.teamA.player1.name}
                     </div>
-                    <div className="text-xs font-black text-white bg-court-850 py-1.5 px-2 rounded-lg border border-court-750">
+                    <div className="text-xs font-black text-white bg-[#15151c] py-1.5 px-2 rounded-lg border border-[#232330]">
                       {match.teamA.player2.name}
                     </div>
                   </div>
                 </div>
 
                 {/* Team B */}
-                <div className="bg-[#0b1410] border border-court-750 rounded-xl p-3 text-center">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-gator-orange mb-1.5 flex items-center justify-center gap-1">
+                <div className="bg-[#0d0d12] border border-[#20202c] rounded-xl p-3 text-center">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-orange-400 mb-1.5 flex items-center justify-center gap-1">
                     <span>🏸 {match.teamB.teamLabel}</span>
                   </div>
                   <div className="space-y-1">
-                    <div className="text-xs font-black text-white bg-court-850 py-1.5 px-2 rounded-lg border border-court-750">
+                    <div className="text-xs font-black text-white bg-[#15151c] py-1.5 px-2 rounded-lg border border-[#232330]">
                       {match.teamB.player1.name}
                     </div>
-                    <div className="text-xs font-black text-white bg-court-850 py-1.5 px-2 rounded-lg border border-court-750">
+                    <div className="text-xs font-black text-white bg-[#15151c] py-1.5 px-2 rounded-lg border border-[#232330]">
                       {match.teamB.player2.name}
                     </div>
                   </div>
@@ -322,25 +408,25 @@ export const Shuffler: React.FC<ShufflerProps> = ({
 
           {/* Standalone Team (if odd number of teams, e.g. 6 players = 3 teams) */}
           {soloTeam && (
-            <div className="bg-[#111f1a] border border-court-700 rounded-2xl p-4 shadow-md">
+            <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 shadow-md">
               <div className="flex items-center gap-2 mb-2">
                 <Clock className="w-4 h-4 text-amber-400" />
                 <h3 className="text-xs font-bold text-amber-400 uppercase tracking-wider">
                   {soloTeam.teamLabel} (Waiting for Opponents)
                 </h3>
               </div>
-              <div className="bg-[#0b1410] p-3 rounded-xl border border-court-750 flex items-center justify-around">
+              <div className="bg-[#0d0d12] p-3 rounded-xl border border-[#22222e] flex items-center justify-around">
                 <div className="text-xs font-black text-white flex items-center gap-1.5">
-                  <UserCheck className="w-4 h-4 text-gator-lime" />
+                  <UserCheck className="w-4 h-4 text-orange-400" />
                   <span>{soloTeam.player1.name}</span>
                 </div>
-                <span className="text-slate-600 font-bold">&amp;</span>
+                <span className="text-zinc-600 font-bold">&amp;</span>
                 <div className="text-xs font-black text-white flex items-center gap-1.5">
-                  <UserCheck className="w-4 h-4 text-gator-lime" />
+                  <UserCheck className="w-4 h-4 text-orange-400" />
                   <span>{soloTeam.player2.name}</span>
                 </div>
               </div>
-              <p className="text-[11px] text-slate-400 mt-2 text-center">
+              <p className="text-[11px] text-zinc-400 mt-2 text-center">
                 Plays against the winner/rotation of Match 1.
               </p>
             </div>
@@ -348,15 +434,15 @@ export const Shuffler: React.FC<ShufflerProps> = ({
 
           {/* 5. Resting / Odd Player Banner (if odd number of players, e.g. 5, 7, 9) */}
           {restingPlayer && (
-            <div className="bg-gradient-to-r from-amber-500/15 via-court-800 to-amber-500/15 border border-amber-500/40 rounded-2xl p-4 shadow-lg text-center">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 font-extrabold text-[11px] uppercase tracking-wider mb-2 border border-amber-400/30">
+            <div className="bg-gradient-to-r from-orange-500/10 via-[#181822] to-orange-500/10 border border-orange-500/30 rounded-2xl p-4 shadow-lg text-center">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/20 text-orange-300 font-extrabold text-[11px] uppercase tracking-wider mb-2 border border-orange-500/30">
                 <Clock className="w-3.5 h-3.5" />
                 <span>Resting / Odd Player (Bench)</span>
               </div>
               <div className="text-base font-black text-white">
                 👤 {restingPlayer.name}
               </div>
-              <p className="text-xs text-slate-300 mt-1 max-w-sm mx-auto">
+              <p className="text-xs text-zinc-300 mt-1 max-w-sm mx-auto">
                 Sitting out this round. Automatically joins the court for the next match rotation!
               </p>
             </div>

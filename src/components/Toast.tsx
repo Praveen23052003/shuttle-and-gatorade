@@ -34,15 +34,15 @@ const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void
   }, [toast.id, onDismiss]);
 
   const icons = {
-    success: <CheckCircle2 className="w-5 h-5 text-gator-lime shrink-0" />,
-    error: <AlertCircle className="w-5 h-5 text-gator-orange shrink-0" />,
+    success: <CheckCircle2 className="w-5 h-5 text-orange-400 shrink-0" />,
+    error: <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />,
     info: <Info className="w-5 h-5 text-sky-400 shrink-0" />,
   };
 
   const bgStyles = {
-    success: 'bg-[#111f1a] border-gator-lime/40 text-slate-100 shadow-lime-glow',
-    error: 'bg-[#1f1614] border-gator-orange/40 text-slate-100 shadow-orange-glow',
-    info: 'bg-[#121c24] border-sky-500/40 text-slate-100',
+    success: 'bg-[#121217] border-orange-500/40 text-zinc-100 shadow-orange-glow',
+    error: 'bg-[#1a0f0f] border-red-500/40 text-zinc-100 shadow-lg',
+    info: 'bg-[#10141e] border-sky-500/40 text-zinc-100 shadow-sky-glow',
   };
 
   return (

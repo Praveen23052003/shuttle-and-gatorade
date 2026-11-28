@@ -40,17 +40,17 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
   return (
     <div
       onClick={handleSkip}
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#070d0a] cursor-pointer select-none overflow-hidden transition-all duration-400 ${
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#09090b] cursor-pointer select-none overflow-hidden transition-all duration-400 ${
         isFading ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
       }`}
       aria-label="Loading Shuttle & Gatorade"
     >
       {/* Dynamic Background Glows */}
-      <div className="absolute w-[360px] h-[360px] rounded-full bg-gradient-to-tr from-orange-500/20 via-gator-lime/25 to-transparent blur-3xl pointer-events-none" />
+      <div className="absolute w-[360px] h-[360px] rounded-full bg-gradient-to-tr from-orange-500/20 via-amber-500/20 to-transparent blur-3xl pointer-events-none" />
       
       {/* Expanding Energy Rings */}
       <div className="absolute w-64 h-64 rounded-full border border-orange-500/30 animate-energy-ring pointer-events-none" />
-      <div className="absolute w-80 h-80 rounded-full border border-lime-400/20 animate-energy-ring pointer-events-none [animation-delay:0.3s]" />
+      <div className="absolute w-80 h-80 rounded-full border border-orange-400/20 animate-energy-ring pointer-events-none [animation-delay:0.3s]" />
 
       {/* Main Animated Logo Container */}
       <div className="relative z-10 flex flex-col items-center">
@@ -68,9 +68,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
         </div>
 
         {/* Badge & Subtitle */}
-        <div className="mt-5 flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#111f1a]/80 border border-court-600/80 text-xs font-bold text-slate-300 shadow-md animate-in fade-in zoom-in-90 duration-500 delay-300">
+        <div className="mt-5 flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#121217]/90 border border-[#2a2a38] text-xs font-bold text-zinc-300 shadow-md animate-in fade-in zoom-in-90 duration-500 delay-300">
           <Zap className="w-3.5 h-3.5 text-orange-400 fill-orange-400 animate-pulse" />
-          <span className="tracking-wider uppercase text-[11px] font-black bg-gradient-to-r from-orange-400 via-amber-300 to-lime-400 bg-clip-text text-transparent">
+          <span className="tracking-wider uppercase text-[11px] font-black bg-gradient-to-r from-orange-400 via-amber-400 to-orange-500 bg-clip-text text-transparent">
             Badminton Match &amp; Gatorade Bet Tracker
           </span>
         </div>
