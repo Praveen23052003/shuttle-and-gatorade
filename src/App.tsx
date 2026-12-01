@@ -182,6 +182,7 @@ export function App() {
     scoreB?: number;
     notes?: string;
     sideBets?: DebtRecord[];
+    hasCustomBets?: boolean;
   }) => {
     const matchId = `match_${Date.now()}`;
     const debtsGenerated = calculateMatchDebts(
@@ -209,6 +210,7 @@ export function App() {
       scoreB: params.scoreB,
       notes: params.notes,
       debtsGenerated,
+      hasCustomBets: params.hasCustomBets,
     };
 
     setState((prev) => ({

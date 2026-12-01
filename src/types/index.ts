@@ -35,6 +35,7 @@ export interface Match {
   notes?: string;
   debtsGenerated: DebtRecord[];
   isManualAdjustment?: boolean;
+  hasCustomBets?: boolean;
 }
 
 export interface Settlement {

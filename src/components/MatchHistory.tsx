@@ -1,6 +1,28 @@
 import React, { useState } from 'react';
 import type { Match, Player } from '../types';
-import { RotateCcw, AlertTriangle, Swords, Trash2 } from 'lucide-react';
+import { RotateCcw, AlertTriangle, Swords, Trash2, Sparkles } from 'lucide-react';
+
+const STANDARD_DEBT_REASONS = new Set([
+  'Slot 1 Matchup Bet',
+  'Slot 2 Matchup Bet',
+  'Pool Mode Bet (S1)',
+  'Pool Mode Bet (S2)',
+]);
+
+function isCustomReason(reason?: string): boolean {
+  return Boolean(reason && reason.trim().length > 0 && !STANDARD_DEBT_REASONS.has(reason));
+}
+
+function isCustomBetMatch(match: Match): boolean {
+  if (match.hasCustomBets || match.isManualAdjustment) return true;
+  if (match.slot1Stake !== undefined && match.slot2Stake !== undefined && match.slot1Stake !== match.slot2Stake) {
+    return true;
+  }
+  if (match.slot1Stake !== undefined && match.slot1Stake !== match.stake) return true;
+  if (match.slot2Stake !== undefined && match.slot2Stake !== match.stake) return true;
+  if (match.debtsGenerated.some((d) => isCustomReason(d.reason))) return true;
+  return false;
+}
 
 interface MatchHistoryProps {
   matches: Match[];
@@ -143,6 +165,11 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
             const b2 = playerMap.get(match.teamB.slot2PlayerId) || 'Slot 2';
 
             const aWon = match.winner === 'teamA';
+            const customBetMatch = isCustomBetMatch(match);
+            const hasSplitStakes =
+              match.slot1Stake !== undefined &&
+              match.slot2Stake !== undefined &&
+              match.slot1Stake !== match.slot2Stake;
             const timeStr = new Date(match.timestamp).toLocaleTimeString([], {
               hour: '2-digit',
               minute: '2-digit',
@@ -155,20 +182,41 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
             return (
               <div
                 key={match.id}
-                className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 shadow-xl"
+                className={`rounded-2xl p-4 shadow-xl border transition-all ${
+                  customBetMatch
+                    ? 'bg-gradient-to-br from-purple-950/40 via-[#151221] to-indigo-950/30 border-purple-500/60 shadow-[0_0_24px_rgba(168,85,247,0.22)]'
+                    : 'bg-[#121217] border-[#2a2a38]'
+                }`}
               >
                 {/* Top header row */}
-                <div className="flex items-center justify-between text-xs text-zinc-400 mb-2.5">
-                  <span className="font-mono text-zinc-400 font-bold">
-                    Match #{matchIndex} • {dateStr} at {timeStr}
-                  </span>
+                <div className="flex items-center justify-between flex-wrap gap-2 text-xs text-zinc-400 mb-2.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-zinc-300 font-bold">
+                      Match #{matchIndex} • {dateStr} at {timeStr}
+                    </span>
+                    {customBetMatch && (
+                      <span
+                        data-testid="custom-bet-badge"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-500 text-white text-[10px] font-black uppercase tracking-wider shadow-purple-glow"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>Custom Bets</span>
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-1.5">
                     <span className="px-2 py-0.5 rounded bg-[#181822] border border-[#2a2a38] text-[10px] text-zinc-300 font-medium">
                       {match.mode === 'strict_slots' ? 'Slot-to-Slot' : 'Pool Mode'}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-orange-500/15 border border-orange-500/30 text-[10px] text-orange-400 font-bold">
-                      {match.stake} 🍾 Stake
-                    </span>
+                    {hasSplitStakes ? (
+                      <span className="px-2 py-0.5 rounded bg-purple-500/20 border border-purple-400/40 text-[10px] text-purple-200 font-bold">
+                        S1: {match.slot1Stake} 🍾 • S2: {match.slot2Stake} 🍾
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded bg-orange-500/15 border border-orange-500/30 text-[10px] text-orange-400 font-bold">
+                        {match.slot1Stake ?? match.stake} 🍾 Stake
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => setMatchToDelete(match)}
@@ -255,12 +303,17 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
                       return (
                         <div
                           key={dIdx}
-                          className="flex items-center justify-between text-zinc-300 font-medium"
+                          className="flex items-center justify-between text-zinc-300 font-medium gap-2"
                         >
                           <span className="text-orange-400 font-bold">{debtor}</span>
                           <span className="text-zinc-500 text-[10px]">owes</span>
                           <span className="text-sky-400 font-bold">{creditor}</span>
-                          <span className="font-mono font-bold text-white">
+                          {isCustomReason(d.reason) && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 truncate max-w-[120px]">
+                              {d.reason}
+                            </span>
+                          )}
+                          <span className="font-mono font-bold text-white ml-auto">
                             {d.amount} 🍾
                           </span>
                         </div>

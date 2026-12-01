@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import confetti from 'canvas-confetti';
 import type { Player, BetMode, DebtRecord, CourtSlots, MatchDraftState } from '../types';
 import { 
   Minus, 
@@ -12,8 +13,163 @@ import {
   Check,
   UserPlus,
   X,
-  RotateCcw
+  RotateCcw,
+  ChevronDown,
+  Sparkles
 } from 'lucide-react';
+
+interface SlotPlayerDropdownProps {
+  ariaLabel: string;
+  value: string;
+  players: Player[];
+  courtSlots: CourtSlots;
+  accentColor: 'sky' | 'orange';
+  onSelect: (playerId: string) => void;
+}
+
+const SlotPlayerDropdown: React.FC<SlotPlayerDropdownProps> = ({
+  ariaLabel,
+  value,
+  players,
+  courtSlots,
+  accentColor,
+  onSelect,
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [isOpen]);
+
+  const selectedPlayer = players.find((p) => p.id === value);
+
+  const getPlayerTeamInfo = (playerId: string): { team: 'A' | 'B' | null; label: string } => {
+    if (courtSlots.a1 === playerId) return { team: 'A', label: 'Team A · S1' };
+    if (courtSlots.a2 === playerId) return { team: 'A', label: 'Team A · S2' };
+    if (courtSlots.b1 === playerId) return { team: 'B', label: 'Team B · S1' };
+    if (courtSlots.b2 === playerId) return { team: 'B', label: 'Team B · S2' };
+    return { team: null, label: '' };
+  };
+
+  const borderFocus =
+    accentColor === 'sky'
+      ? isOpen
+        ? 'border-sky-400 ring-1 ring-sky-500/40'
+        : 'border-[#2a2a38] hover:border-sky-500/60'
+      : isOpen
+      ? 'border-orange-400 ring-1 ring-orange-500/40'
+      : 'border-[#2a2a38] hover:border-orange-500/60';
+
+  return (
+    <div ref={containerRef} className={`relative ${isOpen ? 'z-40' : 'z-10'}`}>
+      <button
+        type="button"
+        aria-label={ariaLabel}
+        aria-expanded={isOpen}
+        data-value={value}
+        onClick={() => setIsOpen((prev) => !prev)}
+        className={`w-full bg-[#181822] border rounded-lg px-2.5 py-2 text-xs font-bold flex items-center justify-between gap-1.5 transition-all min-h-[44px] ${borderFocus}`}
+      >
+        <span className={`truncate ${selectedPlayer ? 'text-white' : 'text-zinc-500'}`}>
+          {selectedPlayer ? selectedPlayer.name : 'Select Player'}
+        </span>
+        <ChevronDown
+          className={`w-4 h-4 shrink-0 transition-transform ${
+            accentColor === 'sky' ? 'text-sky-400' : 'text-orange-400'
+          } ${isOpen ? 'rotate-180' : ''}`}
+        />
+      </button>
+
+      {isOpen && (
+        <div
+          role="listbox"
+          aria-label={`${ariaLabel} options`}
+          className="absolute left-0 right-0 mt-1.5 z-50 rounded-xl bg-[#13131c] border border-[#2f2f42] shadow-[0_14px_40px_rgba(0,0,0,0.85)] py-1 max-h-60 overflow-y-auto animate-in fade-in duration-100"
+        >
+          {value && (
+            <button
+              type="button"
+              role="option"
+              aria-selected={false}
+              onClick={() => {
+                onSelect('');
+                setIsOpen(false);
+              }}
+              className="w-full px-3 py-2 text-left text-[11px] font-semibold text-zinc-400 hover:bg-[#1e1e2b] hover:text-red-400 flex items-center justify-between border-b border-[#222230]"
+            >
+              <span>Clear slot</span>
+              <X className="w-3 h-3" />
+            </button>
+          )}
+
+          {players.map((p) => {
+            const isCurrent = p.id === value;
+            const teamInfo = getPlayerTeamInfo(p.id);
+            const isTeamA = teamInfo.team === 'A';
+            const isTeamB = teamInfo.team === 'B';
+            const isOtherSlot = teamInfo.team !== null && !isCurrent;
+
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="option"
+                aria-selected={isCurrent}
+                data-player-id={p.id}
+                data-assigned-team={teamInfo.team || 'none'}
+                onClick={() => {
+                  onSelect(p.id);
+                  setIsOpen(false);
+                }}
+                className={`w-full px-2.5 py-2 text-left text-xs font-bold flex items-center justify-between gap-1.5 transition-colors ${
+                  isTeamA
+                    ? 'bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 border-l-2 border-sky-400'
+                    : isTeamB
+                    ? 'bg-orange-500/15 text-orange-300 hover:bg-orange-500/25 border-l-2 border-orange-400'
+                    : 'text-zinc-200 hover:bg-[#1d1d2a] border-l-2 border-transparent'
+                } ${isCurrent ? 'ring-1 ring-inset ring-white/20' : ''}`}
+              >
+                <span className="truncate flex items-center gap-1.5">
+                  {isCurrent && <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />}
+                  <span>{p.name}</span>
+                </span>
+
+                {teamInfo.team && (
+                  <span
+                    className={`text-[9px] font-black px-1.5 py-0.5 rounded shrink-0 ${
+                      isTeamA
+                        ? 'bg-sky-500/25 text-sky-200 border border-sky-400/40'
+                        : 'bg-orange-500/25 text-orange-200 border border-orange-400/40'
+                    }`}
+                  >
+                    {isCurrent ? 'Selected' : isOtherSlot ? `${teamInfo.label} ⇄` : teamInfo.label}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
 
 interface MatchSetupProps {
   players: Player[];
@@ -37,6 +193,7 @@ interface MatchSetupProps {
     scoreB?: number;
     notes?: string;
     sideBets?: DebtRecord[];
+    hasCustomBets?: boolean;
   }) => void;
   onOpenRoster: () => void;
   onAddPlayer?: (name: string) => boolean;
@@ -77,6 +234,19 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
   const [quickName, setQuickName] = useState<string>('');
   const [quickAddError, setQuickAddError] = useState<string | null>(null);
   const [quickPickTeam, setQuickPickTeam] = useState<'teamA' | 'teamB'>('teamA');
+  const [victoryCelebration, setVictoryCelebration] = useState<{
+    winnerTeam: 'teamA' | 'teamB';
+    names: string;
+  } | null>(null);
+  const celebrationTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (celebrationTimerRef.current !== null) {
+        window.clearTimeout(celebrationTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleQuickAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -256,15 +426,6 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
     }));
   };
 
-  // Helper label for dropdown options showing if player is already in another slot
-  const getOtherSlotTag = (playerId: string, currentSlot: keyof CourtSlots): string => {
-    if (currentSlot !== 'a1' && a1 === playerId) return ' · Team A (swaps)';
-    if (currentSlot !== 'a2' && a2 === playerId) return ' · Team A (swaps)';
-    if (currentSlot !== 'b1' && b1 === playerId) return ' · Team B (swaps)';
-    if (currentSlot !== 'b2' && b2 === playerId) return ' · Team B (swaps)';
-    return '';
-  };
-
   // Side bet actions
   const handleAddSideBet = () => {
     if (!sideDebtor || !sideCreditor || sideDebtor === sideCreditor) {
@@ -319,6 +480,46 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
 
     const sA = scoreA.trim() !== '' ? parseInt(scoreA, 10) : undefined;
     const sB = scoreB.trim() !== '' ? parseInt(scoreB, 10) : undefined;
+    const hasCustomBets = useIndividualStakes || sideBets.length > 0;
+    const winningNames =
+      winner === 'teamA' ? `${a1Name} & ${a2Name}` : `${b1Name} & ${b2Name}`;
+
+    // Trigger winning celebration confetti & victory banner
+    try {
+      const palette = ['#10b981', '#22c55e', '#f59e0b', '#38bdf8', '#a855f7'];
+      confetti({
+        particleCount: 75,
+        spread: 75,
+        origin: { y: 0.65 },
+        colors: palette,
+      });
+      setTimeout(() => {
+        confetti({
+          particleCount: 45,
+          angle: 60,
+          spread: 55,
+          origin: { x: 0.1, y: 0.6 },
+          colors: palette,
+        });
+        confetti({
+          particleCount: 45,
+          angle: 120,
+          spread: 55,
+          origin: { x: 0.9, y: 0.6 },
+          colors: palette,
+        });
+      }, 150);
+    } catch {
+      // Ignore confetti errors in headless/restricted environments
+    }
+
+    if (celebrationTimerRef.current !== null) {
+      window.clearTimeout(celebrationTimerRef.current);
+    }
+    setVictoryCelebration({ winnerTeam: winner, names: winningNames });
+    celebrationTimerRef.current = window.setTimeout(() => {
+      setVictoryCelebration(null);
+    }, 2400);
 
     // Record the actual match in the global ledger
     onRecordMatch({
@@ -333,6 +534,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
       scoreB: sB,
       notes: notes.trim() || undefined,
       sideBets: sideBets.length > 0 ? sideBets : undefined,
+      hasCustomBets,
     });
 
     // Reset scores, notes, sideBets, and un-select winner; KEEP the players currently on court unchanged
@@ -348,6 +550,34 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
 
   return (
     <div className="max-w-xl mx-auto px-4 py-4 pb-24 md:pb-8">
+      {/* Winning Celebration Animation Overlay */}
+      {victoryCelebration && (
+        <div
+          aria-live="polite"
+          className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px] animate-in fade-in duration-150"
+        >
+          <div className="relative animate-victory-pop bg-gradient-to-br from-emerald-950/95 via-[#0f1f18] to-[#12121a] border-2 border-emerald-400 rounded-3xl px-7 py-6 shadow-[0_0_55px_rgba(16,185,129,0.55)] text-center max-w-sm w-full">
+            <div className="absolute -inset-2 rounded-3xl bg-emerald-500/20 blur-xl -z-10 animate-pulse" />
+            <div className="w-16 h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-emerald-400 to-green-600 flex items-center justify-center shadow-[0_0_25px_rgba(16,185,129,0.7)] animate-trophy-bounce">
+              <Trophy className="w-9 h-9 text-white stroke-[2.5]" />
+            </div>
+            <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-black uppercase tracking-widest mb-1.5">
+              <Sparkles className="w-3 h-3" />
+              <span>Match Victory</span>
+              <Sparkles className="w-3 h-3" />
+            </div>
+            <h2 className="text-2xl font-black text-white tracking-tight">
+              {victoryCelebration.winnerTeam === 'teamA' ? 'Team A Won! 🏆' : 'Team B Won! 🏆'}
+            </h2>
+            <p className="text-sm font-extrabold text-emerald-300 mt-1">
+              {victoryCelebration.names}
+            </p>
+            <p className="text-[11px] text-zinc-300 mt-2">
+              Gatorade ledger updated! 🍾⚡
+            </p>
+          </div>
+        </div>
+      )}
       {/* 1. Session Attendance Bar with Name Adder */}
       <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-3.5 mb-4 shadow-xl">
         <div className="flex items-center justify-between mb-2">
@@ -521,16 +751,16 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         </div>
 
         {/* Badminton Court Visualizer Container */}
-        <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 shadow-2xl relative overflow-hidden court-pattern space-y-3">
+        <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 shadow-2xl relative court-pattern space-y-3">
           {/* Court center line */}
           <div className="relative">
             <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[2px] bg-[#2a2a38] pointer-events-none" />
 
-            <div className="grid grid-cols-2 gap-3 relative z-10">
-              {/* TEAM A (Sky Blue Theme) */}
+            <div className="grid grid-cols-2 gap-3 relative z-20">
+              {/* TEAM A (Sky Blue Theme, Green when Winner Selected) */}
               <div className={`p-3.5 rounded-xl border transition-all ${
                 winner === 'teamA' 
-                  ? 'bg-[#0f1f2e] border-sky-500 shadow-sky-glow' 
+                  ? 'bg-[#0c2419] border-emerald-500 shadow-[0_0_25px_rgba(16,185,129,0.3)]' 
                   : 'bg-[#0d0d12] border-[#22222e]'
               }`}>
                 <div className="flex items-center justify-between mb-2.5">
@@ -538,7 +768,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                     🏸 Team A
                   </span>
                   {winner === 'teamA' && (
-                    <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-sky-500 text-black">
+                    <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500 text-black">
                       WINNER
                     </span>
                   )}
@@ -554,19 +784,14 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                       </span>
                     )}
                   </label>
-                  <select
-                    aria-label="Team A Slot 1 Player"
+                  <SlotPlayerDropdown
+                    ariaLabel="Team A Slot 1 Player"
                     value={a1}
-                    onChange={(e) => handleSlotChange('a1', e.target.value)}
-                    className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-sky-500 transition-colors min-h-[44px]"
-                  >
-                    <option value="">Select Player</option>
-                    {activePlayers.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}{getOtherSlotTag(p.id, 'a1')}
-                      </option>
-                    ))}
-                  </select>
+                    players={activePlayers}
+                    courtSlots={courtSlots}
+                    accentColor="sky"
+                    onSelect={(playerId) => handleSlotChange('a1', playerId)}
+                  />
                 </div>
 
                 {/* Slot 2 */}
@@ -579,26 +804,21 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                       </span>
                     )}
                   </label>
-                  <select
-                    aria-label="Team A Slot 2 Player"
+                  <SlotPlayerDropdown
+                    ariaLabel="Team A Slot 2 Player"
                     value={a2}
-                    onChange={(e) => handleSlotChange('a2', e.target.value)}
-                    className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-sky-500 transition-colors min-h-[44px]"
-                  >
-                    <option value="">Select Player</option>
-                    {activePlayers.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}{getOtherSlotTag(p.id, 'a2')}
-                      </option>
-                    ))}
-                  </select>
+                    players={activePlayers}
+                    courtSlots={courtSlots}
+                    accentColor="sky"
+                    onSelect={(playerId) => handleSlotChange('a2', playerId)}
+                  />
                 </div>
               </div>
 
-              {/* TEAM B (Sunset Orange Theme) */}
+              {/* TEAM B (Sunset Orange Theme, Green when Winner Selected) */}
               <div className={`p-3.5 rounded-xl border transition-all ${
                 winner === 'teamB' 
-                  ? 'bg-[#29160d] border-orange-500 shadow-orange-glow' 
+                  ? 'bg-[#0c2419] border-emerald-500 shadow-[0_0_25px_rgba(16,185,129,0.3)]' 
                   : 'bg-[#0d0d12] border-[#22222e]'
               }`}>
                 <div className="flex items-center justify-between mb-2.5">
@@ -606,7 +826,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                     🏸 Team B
                   </span>
                   {winner === 'teamB' && (
-                    <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-orange-500 text-black">
+                    <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500 text-black">
                       WINNER
                     </span>
                   )}
@@ -622,19 +842,14 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                       </span>
                     )}
                   </label>
-                  <select
-                    aria-label="Team B Slot 1 Player"
+                  <SlotPlayerDropdown
+                    ariaLabel="Team B Slot 1 Player"
                     value={b1}
-                    onChange={(e) => handleSlotChange('b1', e.target.value)}
-                    className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-orange-500 transition-colors min-h-[44px]"
-                  >
-                    <option value="">Select Player</option>
-                    {activePlayers.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}{getOtherSlotTag(p.id, 'b1')}
-                      </option>
-                    ))}
-                  </select>
+                    players={activePlayers}
+                    courtSlots={courtSlots}
+                    accentColor="orange"
+                    onSelect={(playerId) => handleSlotChange('b1', playerId)}
+                  />
                 </div>
 
                 {/* Slot 2 */}
@@ -647,19 +862,14 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                       </span>
                     )}
                   </label>
-                  <select
-                    aria-label="Team B Slot 2 Player"
+                  <SlotPlayerDropdown
+                    ariaLabel="Team B Slot 2 Player"
                     value={b2}
-                    onChange={(e) => handleSlotChange('b2', e.target.value)}
-                    className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-orange-500 transition-colors min-h-[44px]"
-                  >
-                    <option value="">Select Player</option>
-                    {activePlayers.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}{getOtherSlotTag(p.id, 'b2')}
-                      </option>
-                    ))}
-                  </select>
+                    players={activePlayers}
+                    courtSlots={courtSlots}
+                    accentColor="orange"
+                    onSelect={(playerId) => handleSlotChange('b2', playerId)}
+                  />
                 </div>
               </div>
             </div>
@@ -1061,11 +1271,11 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               onClick={() => setWinner(winner === 'teamA' ? null : 'teamA')}
               className={`py-3.5 px-4 rounded-xl border text-sm font-extrabold flex items-center justify-center gap-2 transition-all min-h-[50px] active:scale-95 ${
                 winner === 'teamA'
-                  ? 'bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 text-white border-cyan-400 shadow-cyan-glow font-black'
-                  : 'bg-[#121217] border-[#2a2a38] text-zinc-300 hover:border-cyan-500/50 hover:text-white'
+                  ? 'bg-gradient-to-r from-emerald-500 via-green-500 to-teal-500 text-white border-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.5)] font-black'
+                  : 'bg-[#121217] border-[#2a2a38] text-zinc-300 hover:border-emerald-500/50 hover:text-white'
               }`}
             >
-              <Trophy className={`w-5 h-5 stroke-[2.5] ${winner === 'teamA' ? 'text-white' : 'text-cyan-400/70'}`} />
+              <Trophy className={`w-5 h-5 stroke-[2.5] ${winner === 'teamA' ? 'text-white' : 'text-emerald-400/70'}`} />
               <span>Team A Won 🏆</span>
             </button>
 
@@ -1074,11 +1284,11 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               onClick={() => setWinner(winner === 'teamB' ? null : 'teamB')}
               className={`py-3.5 px-4 rounded-xl border text-sm font-extrabold flex items-center justify-center gap-2 transition-all min-h-[50px] active:scale-95 ${
                 winner === 'teamB'
-                  ? 'bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 text-white border-orange-400 shadow-orange-glow font-black'
-                  : 'bg-[#121217] border-[#2a2a38] text-zinc-300 hover:border-orange-500/50 hover:text-white'
+                  ? 'bg-gradient-to-r from-emerald-500 via-green-500 to-teal-500 text-white border-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.5)] font-black'
+                  : 'bg-[#121217] border-[#2a2a38] text-zinc-300 hover:border-emerald-500/50 hover:text-white'
               }`}
             >
-              <Trophy className={`w-5 h-5 stroke-[2.5] ${winner === 'teamB' ? 'text-white' : 'text-amber-400/70'}`} />
+              <Trophy className={`w-5 h-5 stroke-[2.5] ${winner === 'teamB' ? 'text-white' : 'text-emerald-400/70'}`} />
               <span>Team B Won 🏆</span>
             </button>
           </div>
@@ -1097,7 +1307,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
           className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-orange-500 via-amber-500 to-rose-500 text-white font-black text-sm uppercase tracking-wider shadow-orange-glow hover:shadow-[0_0_35px_rgba(249,115,22,0.6)] hover:brightness-110 active:scale-98 transition-all flex items-center justify-center gap-2.5 min-h-[54px]"
         >
           <Zap className="w-5 h-5 stroke-[3] text-yellow-300" />
-          <span>Record Match Result &amp; Update Ledger 🏸</span>
+          <span>TAP TO RECORD MATCH</span>
         </button>
 
         {/* Helper link to roster management */}
