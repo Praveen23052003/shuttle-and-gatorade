@@ -1,5 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
-import type { AppState, BetMode, DebtRecord, PairwiseDebt } from './types';
+import type {
+  AppState,
+  BetMode,
+  CourtSlots,
+  DebtRecord,
+  MatchDraftState,
+  PairwiseDebt,
+  ShufflerState,
+} from './types';
 import { 
   loadAppState, 
   saveAppState, 
@@ -24,13 +32,67 @@ import { CustomBetModal } from './components/CustomBetModal';
 import { ToastContainer, type ToastMessage } from './components/Toast';
 import { SplashScreen } from './components/SplashScreen';
 
+function buildDefaultCourtSlots(appState: AppState): CourtSlots {
+  const active = appState.players.filter((p) => !p.archived);
+  const selectedIds = appState.selectedSessionPlayerIds || active.map((p) => p.id);
+  const sessionActive = active.filter((p) => selectedIds.includes(p.id));
+  const source = sessionActive.length >= 4 ? sessionActive : active;
+  if (source.length >= 4) {
+    return {
+      a1: source[0].id,
+      a2: source[1].id,
+      b1: source[2].id,
+      b2: source[3].id,
+    };
+  }
+  return { a1: '', a2: '', b1: '', b2: '' };
+}
+
+function clearPlayerFromCourtSlots(slots: CourtSlots | undefined, playerId: string): CourtSlots | undefined {
+  if (!slots) return slots;
+  return {
+    a1: slots.a1 === playerId ? '' : slots.a1,
+    a2: slots.a2 === playerId ? '' : slots.a2,
+    b1: slots.b1 === playerId ? '' : slots.b1,
+    b2: slots.b2 === playerId ? '' : slots.b2,
+  };
+}
+
 export function App() {
   const [state, setState] = useState<AppState>(() => {
     const loaded = loadAppState();
     if (!loaded.selectedSessionPlayerIds || loaded.selectedSessionPlayerIds.length === 0) {
       loaded.selectedSessionPlayerIds = loaded.players.filter((p) => !p.archived).map((p) => p.id);
     }
+    if (!loaded.courtSlots) {
+      loaded.courtSlots = buildDefaultCourtSlots(loaded);
+    }
     return loaded;
+  });
+
+  // Lifted Play page draft state (persists across tab switches; winner starts unselected)
+  const [matchDraft, setMatchDraft] = useState<MatchDraftState>({
+    useIndividualStakes: false,
+    baseStake: 1,
+    slot1Stake: 1,
+    slot2Stake: 1,
+    mode: 'strict_slots',
+    winner: null,
+    scoreA: '',
+    scoreB: '',
+    notes: '',
+    sideBets: [],
+  });
+
+  // Lifted Shuffler state (persists across tab switches; completely isolated from Play page courtSlots)
+  const [shufflerState, setShufflerState] = useState<ShufflerState>({
+    shuffledMatches: [],
+    restingPlayer: null,
+    soloTeam: null,
+    shuffleCount: 0,
+    lastPairKeys: [],
+    lastMatchupKeys: [],
+    recentBenchIds: [],
   });
 
   const [activeTab, setActiveTab] = useState<TabType>('match');
@@ -44,6 +106,22 @@ export function App() {
   useEffect(() => {
     saveAppState(state);
   }, [state]);
+
+  const courtSlots: CourtSlots = state.courtSlots || { a1: '', a2: '', b1: '', b2: '' };
+
+  const handleUpdateCourtSlots = useCallback(
+    (updater: CourtSlots | ((prev: CourtSlots) => CourtSlots)) => {
+      setState((prev) => {
+        const currentSlots = prev.courtSlots || { a1: '', a2: '', b1: '', b2: '' };
+        const nextSlots = typeof updater === 'function' ? updater(currentSlots) : updater;
+        return {
+          ...prev,
+          courtSlots: nextSlots,
+        };
+      });
+    },
+    []
+  );
 
   // Toast helper
   const addToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'info') => {
@@ -281,6 +359,7 @@ export function App() {
         p.id === playerId ? { ...p, archived: true } : p
       ),
       selectedSessionPlayerIds: (prev.selectedSessionPlayerIds || []).filter((id) => id !== playerId),
+      courtSlots: clearPlayerFromCourtSlots(prev.courtSlots, playerId),
     }));
 
     addToast('Player archived from active roster.', 'info');
@@ -313,6 +392,7 @@ export function App() {
         ...prev,
         players: prev.players.filter((p) => p.id !== playerId),
         selectedSessionPlayerIds: (prev.selectedSessionPlayerIds || []).filter((id) => id !== playerId),
+        courtSlots: clearPlayerFromCourtSlots(prev.courtSlots, playerId),
       }));
       addToast(`Removed "${targetPlayer.name}" from attendance & roster! 🗑️`, 'info');
     } else {
@@ -321,6 +401,7 @@ export function App() {
         ...prev,
         players: prev.players.map((p) => (p.id === playerId ? { ...p, archived: true } : p)),
         selectedSessionPlayerIds: (prev.selectedSessionPlayerIds || []).filter((id) => id !== playerId),
+        courtSlots: clearPlayerFromCourtSlots(prev.courtSlots, playerId),
       }));
       addToast(`Removed "${targetPlayer.name}" from attendance! 📦`, 'info');
     }
@@ -346,13 +427,38 @@ export function App() {
 
   const handleResetAllData = () => {
     const fresh = resetStorage();
+    fresh.courtSlots = buildDefaultCourtSlots(fresh);
     setState(fresh);
+    setMatchDraft({
+      useIndividualStakes: false,
+      baseStake: 1,
+      slot1Stake: 1,
+      slot2Stake: 1,
+      mode: 'strict_slots',
+      winner: null,
+      scoreA: '',
+      scoreB: '',
+      notes: '',
+      sideBets: [],
+    });
+    setShufflerState({
+      shuffledMatches: [],
+      restingPlayer: null,
+      soloTeam: null,
+      shuffleCount: 0,
+      lastPairKeys: [],
+      lastMatchupKeys: [],
+      recentBenchIds: [],
+    });
     addToast('Clean season reset complete! All data wiped. 🔄', 'info');
   };
 
   const handleRestoreState = (restored: AppState) => {
-    setState(restored);
-    saveAppState(restored);
+    const withCourtSlots: AppState = restored.courtSlots
+      ? restored
+      : { ...restored, courtSlots: buildDefaultCourtSlots(restored) };
+    setState(withCourtSlots);
+    saveAppState(withCourtSlots);
   };
 
   return (
@@ -386,6 +492,10 @@ export function App() {
             onToggleSessionPlayer={handleToggleSessionPlayer}
             onSelectAllSessionPlayers={handleSelectAllSessionPlayers}
             onClearSessionPlayers={handleClearSessionPlayers}
+            courtSlots={courtSlots}
+            onUpdateCourtSlots={handleUpdateCourtSlots}
+            matchDraft={matchDraft}
+            onUpdateMatchDraft={setMatchDraft}
             onRecordMatch={handleRecordMatch}
             onOpenRoster={() => setShowRosterModal(true)}
             onAddPlayer={handleAddPlayer}
@@ -400,6 +510,8 @@ export function App() {
             onToggleSessionPlayer={handleToggleSessionPlayer}
             onSelectAllSessionPlayers={handleSelectAllSessionPlayers}
             onClearSessionPlayers={handleClearSessionPlayers}
+            shufflerState={shufflerState}
+            onUpdateShufflerState={setShufflerState}
             onOpenRoster={() => setShowRosterModal(true)}
             onAddPlayer={handleAddPlayer}
             onDeletePlayer={handleDeletePlayer}

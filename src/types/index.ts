@@ -133,6 +133,50 @@ export interface TournamentSeries {
   isCompleted: boolean;
 }
 
+export interface CourtSlots {
+  a1: string;
+  a2: string;
+  b1: string;
+  b2: string;
+}
+
+export interface MatchDraftState {
+  useIndividualStakes: boolean;
+  baseStake: number;
+  slot1Stake: number;
+  slot2Stake: number;
+  mode: BetMode;
+  winner: 'teamA' | 'teamB' | null;
+  scoreA: string;
+  scoreB: string;
+  notes: string;
+  sideBets: DebtRecord[];
+}
+
+export interface ShuffledTeamPair {
+  teamIndex: number;
+  teamLabel: string;
+  player1: Player;
+  player2: Player;
+}
+
+export interface ShuffledMatchLineup {
+  matchIndex: number;
+  title: string;
+  teamA: ShuffledTeamPair;
+  teamB: ShuffledTeamPair;
+}
+
+export interface ShufflerState {
+  shuffledMatches: ShuffledMatchLineup[];
+  restingPlayer: Player | null;
+  soloTeam: ShuffledTeamPair | null;
+  shuffleCount: number;
+  lastPairKeys: string[];
+  lastMatchupKeys: string[];
+  recentBenchIds: string[];
+}
+
 export interface AppState {
   version: number;
   players: Player[];
@@ -141,4 +185,5 @@ export interface AppState {
   selectedSessionPlayerIds?: string[];
   customCourtFee?: number; // Optional user override for court fee
   activeTournamentSeries?: TournamentSeries;
+  courtSlots?: CourtSlots; // Persisted Play page court lineup (only changed manually)
 }

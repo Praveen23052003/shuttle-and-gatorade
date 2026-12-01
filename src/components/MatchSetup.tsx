@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import type { Player, BetMode, DebtRecord } from '../types';
+import React, { useState, useMemo, useCallback } from 'react';
+import type { Player, BetMode, DebtRecord, CourtSlots, MatchDraftState } from '../types';
 import { 
   Minus, 
   Plus, 
@@ -11,7 +11,8 @@ import {
   Users,
   Check,
   UserPlus,
-  X
+  X,
+  RotateCcw
 } from 'lucide-react';
 
 interface MatchSetupProps {
@@ -20,6 +21,10 @@ interface MatchSetupProps {
   onToggleSessionPlayer: (id: string) => void;
   onSelectAllSessionPlayers: () => void;
   onClearSessionPlayers: () => void;
+  courtSlots: CourtSlots;
+  onUpdateCourtSlots: (updater: CourtSlots | ((prev: CourtSlots) => CourtSlots)) => void;
+  matchDraft: MatchDraftState;
+  onUpdateMatchDraft: (updater: MatchDraftState | ((prev: MatchDraftState) => MatchDraftState)) => void;
   onRecordMatch: (params: {
     teamA: { slot1PlayerId: string; slot2PlayerId: string };
     teamB: { slot1PlayerId: string; slot2PlayerId: string };
@@ -44,6 +49,10 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
   onToggleSessionPlayer,
   onSelectAllSessionPlayers,
   onClearSessionPlayers,
+  courtSlots,
+  onUpdateCourtSlots,
+  matchDraft,
+  onUpdateMatchDraft,
   onRecordMatch,
   onOpenRoster,
   onAddPlayer,
@@ -67,6 +76,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
   const [showQuickAdd, setShowQuickAdd] = useState<boolean>(false);
   const [quickName, setQuickName] = useState<string>('');
   const [quickAddError, setQuickAddError] = useState<string | null>(null);
+  const [quickPickTeam, setQuickPickTeam] = useState<'teamA' | 'teamB'>('teamA');
 
   const handleQuickAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,31 +99,74 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
     setShowQuickAdd(false);
   };
 
-  // Active court inputs: purely for the currently on court match
-  const [a1, setA1] = useState<string>('');
-  const [a2, setA2] = useState<string>('');
-  const [b1, setB1] = useState<string>('');
-  const [b2, setB2] = useState<string>('');
+  // Controlled court slots & draft fields (persisted across tab switches)
+  const { a1, a2, b1, b2 } = courtSlots;
+  const {
+    useIndividualStakes,
+    baseStake,
+    slot1Stake,
+    slot2Stake,
+    mode,
+    winner,
+    scoreA,
+    scoreB,
+    notes,
+    sideBets,
+  } = matchDraft;
 
-  // Stakes configuration
-  const [useIndividualStakes, setUseIndividualStakes] = useState<boolean>(false);
-  const [baseStake, setBaseStake] = useState<number>(1);
-  const [slot1Stake, setSlot1Stake] = useState<number>(1);
-  const [slot2Stake, setSlot2Stake] = useState<number>(1);
+  const setUseIndividualStakes = (val: boolean | ((prev: boolean) => boolean)) => {
+    onUpdateMatchDraft((prev) => ({
+      ...prev,
+      useIndividualStakes: typeof val === 'function' ? val(prev.useIndividualStakes) : val,
+    }));
+  };
+  const setBaseStake = (val: number | ((prev: number) => number)) => {
+    onUpdateMatchDraft((prev) => ({
+      ...prev,
+      baseStake: typeof val === 'function' ? val(prev.baseStake) : val,
+    }));
+  };
+  const setSlot1Stake = (val: number | ((prev: number) => number)) => {
+    onUpdateMatchDraft((prev) => ({
+      ...prev,
+      slot1Stake: typeof val === 'function' ? val(prev.slot1Stake) : val,
+    }));
+  };
+  const setSlot2Stake = (val: number | ((prev: number) => number)) => {
+    onUpdateMatchDraft((prev) => ({
+      ...prev,
+      slot2Stake: typeof val === 'function' ? val(prev.slot2Stake) : val,
+    }));
+  };
+  const setMode = (val: BetMode) => {
+    onUpdateMatchDraft((prev) => ({ ...prev, mode: val }));
+  };
+  const setWinner = (val: 'teamA' | 'teamB' | null) => {
+    setValidationError(null);
+    onUpdateMatchDraft((prev) => ({ ...prev, winner: val }));
+  };
+  const setScoreA = (val: string) => {
+    onUpdateMatchDraft((prev) => ({ ...prev, scoreA: val }));
+  };
+  const setScoreB = (val: string) => {
+    onUpdateMatchDraft((prev) => ({ ...prev, scoreB: val }));
+  };
+  const setNotes = (val: string) => {
+    onUpdateMatchDraft((prev) => ({ ...prev, notes: val }));
+  };
+  const setSideBets = (val: DebtRecord[] | ((prev: DebtRecord[]) => DebtRecord[])) => {
+    onUpdateMatchDraft((prev) => ({
+      ...prev,
+      sideBets: typeof val === 'function' ? val(prev.sideBets) : val,
+    }));
+  };
 
-  // Side bets
-  const [sideBets, setSideBets] = useState<DebtRecord[]>([]);
+  // Side bets form inputs
   const [showAddSideBet, setShowAddSideBet] = useState<boolean>(false);
   const [sideDebtor, setSideDebtor] = useState<string>('');
   const [sideCreditor, setSideCreditor] = useState<string>('');
   const [sideAmount, setSideAmount] = useState<number>(1);
   const [sideNote, setSideNote] = useState<string>('');
-
-  const [mode, setMode] = useState<BetMode>('strict_slots');
-  const [winner, setWinner] = useState<'teamA' | 'teamB'>('teamA');
-  const [scoreA, setScoreA] = useState<string>('');
-  const [scoreB, setScoreB] = useState<string>('');
-  const [notes, setNotes] = useState<string>('');
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Resolved slot player names for dynamic matchup labels
@@ -122,25 +175,94 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
   const b1Name = getPlayer(b1)?.name || 'Team B Slot 1';
   const b2Name = getPlayer(b2)?.name || 'Team B Slot 2';
 
-  // Initialize court slots once if empty
-  useEffect(() => {
-    if (!a1 && !a2 && !b1 && !b2) {
-      const pool = sessionPlayers.length >= 4 ? sessionPlayers : activePlayers;
-      if (pool.length >= 4) {
-        setA1(pool[0].id);
-        setA2(pool[1].id);
-        setB1(pool[2].id);
-        setB2(pool[3].id);
+  // Smart slot change: never blocks players on the other team; auto-swaps cleanly
+  const handleSlotChange = (targetSlot: keyof CourtSlots, selectedPlayerId: string) => {
+    setValidationError(null);
+    onUpdateCourtSlots((prev) => {
+      if (!selectedPlayerId) {
+        return { ...prev, [targetSlot]: '' };
+      }
+
+      const keys: (keyof CourtSlots)[] = ['a1', 'a2', 'b1', 'b2'];
+      const existingSlot = keys.find((k) => k !== targetSlot && prev[k] === selectedPlayerId);
+      const next = { ...prev, [targetSlot]: selectedPlayerId };
+
+      if (existingSlot) {
+        next[existingSlot] = prev[targetSlot];
+      }
+      return next;
+    });
+  };
+
+  // One-tap quick pick handler: tap any player to assign/move/toggle on the chosen team
+  const handleQuickPickPlayer = (playerId: string) => {
+    setValidationError(null);
+    const targetKeys: [keyof CourtSlots, keyof CourtSlots] =
+      quickPickTeam === 'teamA' ? ['a1', 'a2'] : ['b1', 'b2'];
+    const otherKeys: [keyof CourtSlots, keyof CourtSlots] =
+      quickPickTeam === 'teamA' ? ['b1', 'b2'] : ['a1', 'a2'];
+
+    const next = { ...courtSlots };
+
+    // 1. If player is already in target team -> remove them (toggle off)
+    const inTarget = targetKeys.find((k) => next[k] === playerId);
+    if (inTarget) {
+      next[inTarget] = '';
+      onUpdateCourtSlots(next);
+      return;
+    }
+
+    // 2. Check if player is currently on the other team
+    const inOther = otherKeys.find((k) => next[k] === playerId);
+
+    // 3. Put into first empty slot of target team, or swap/replace slot 2
+    const emptyTarget = targetKeys.find((k) => !next[k]);
+    if (emptyTarget) {
+      if (inOther) {
+        next[inOther] = '';
+      }
+      next[emptyTarget] = playerId;
+    } else {
+      const replacedId = next[targetKeys[1]];
+      next[targetKeys[1]] = playerId;
+      if (inOther) {
+        next[inOther] = replacedId;
       }
     }
-  }, [sessionPlayers, activePlayers, a1, a2, b1, b2]);
+
+    onUpdateCourtSlots(next);
+
+    // Auto-advance target to the other team once this team is full and the other team has space
+    const targetNowFull = Boolean(next[targetKeys[0]] && next[targetKeys[1]]);
+    const otherHasSpace = !next[otherKeys[0]] || !next[otherKeys[1]];
+    if (targetNowFull && otherHasSpace) {
+      setQuickPickTeam(quickPickTeam === 'teamA' ? 'teamB' : 'teamA');
+    }
+  };
+
+  const handleClearCourt = () => {
+    setValidationError(null);
+    onUpdateCourtSlots({ a1: '', a2: '', b1: '', b2: '' });
+    setQuickPickTeam('teamA');
+  };
 
   // Swap teams
   const handleSwapTeams = () => {
-    setA1(b1);
-    setA2(b2);
-    setB1(a1);
-    setB2(a2);
+    onUpdateCourtSlots((prev) => ({
+      a1: prev.b1,
+      a2: prev.b2,
+      b1: prev.a1,
+      b2: prev.a2,
+    }));
+  };
+
+  // Helper label for dropdown options showing if player is already in another slot
+  const getOtherSlotTag = (playerId: string, currentSlot: keyof CourtSlots): string => {
+    if (currentSlot !== 'a1' && a1 === playerId) return ' · Team A (swaps)';
+    if (currentSlot !== 'a2' && a2 === playerId) return ' · Team A (swaps)';
+    if (currentSlot !== 'b1' && b1 === playerId) return ' · Team B (swaps)';
+    if (currentSlot !== 'b2' && b2 === playerId) return ' · Team B (swaps)';
+    return '';
   };
 
   // Side bet actions
@@ -188,6 +310,11 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
       return;
     }
 
+    if (!winner) {
+      setValidationError('Please select who won (Team A Won or Team B Won) before recording.');
+      return;
+    }
+
     setValidationError(null);
 
     const sA = scoreA.trim() !== '' ? parseInt(scoreA, 10) : undefined;
@@ -208,11 +335,15 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
       sideBets: sideBets.length > 0 ? sideBets : undefined,
     });
 
-    // Reset scores & notes, KEEP the players currently on court
-    setScoreA('');
-    setScoreB('');
-    setNotes('');
-    setSideBets([]);
+    // Reset scores, notes, sideBets, and un-select winner; KEEP the players currently on court unchanged
+    onUpdateMatchDraft((prev) => ({
+      ...prev,
+      winner: null,
+      scoreA: '',
+      scoreB: '',
+      notes: '',
+      sideBets: [],
+    }));
   };
 
   return (
@@ -359,12 +490,21 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
       {/* 2. CURRENT MATCH FORM ON COURT */}
       <form onSubmit={handleSubmitMatch} className="space-y-4">
         {/* Match Header Indicator */}
-        <div className="flex items-center justify-between px-1">
+        <div className="flex items-center justify-between px-1 gap-2 flex-wrap">
           <span className="text-sm font-extrabold text-white flex items-center gap-2">
             <Zap className="w-4 h-4 text-orange-400" />
             <span>Currently on Court</span>
           </span>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleClearCourt}
+              className="text-[11px] font-bold text-zinc-400 hover:text-red-400 flex items-center gap-1 bg-[#121217] px-2.5 py-1 rounded-lg border border-[#2a2a38] transition-all active:scale-95"
+              title="Clear all 4 court slots to pick fresh teams"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Clear</span>
+            </button>
             <button
               type="button"
               onClick={handleSwapTeams}
@@ -381,145 +521,216 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         </div>
 
         {/* Badminton Court Visualizer Container */}
-        <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 shadow-2xl relative overflow-hidden court-pattern">
+        <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 shadow-2xl relative overflow-hidden court-pattern space-y-3">
           {/* Court center line */}
-          <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[2px] bg-[#2a2a38] pointer-events-none" />
+          <div className="relative">
+            <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[2px] bg-[#2a2a38] pointer-events-none" />
 
-          <div className="grid grid-cols-2 gap-3 relative z-10">
-            {/* TEAM A (Sky Blue Theme) */}
-            <div className={`p-3.5 rounded-xl border transition-all ${
-              winner === 'teamA' 
-                ? 'bg-[#0f1f2e] border-sky-500 shadow-sky-glow' 
-                : 'bg-[#0d0d12] border-[#22222e]'
-            }`}>
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-sky-400 flex items-center gap-1">
-                  🏸 Team A
-                </span>
-                {winner === 'teamA' && (
-                  <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-sky-500 text-black">
-                    WINNER
+            <div className="grid grid-cols-2 gap-3 relative z-10">
+              {/* TEAM A (Sky Blue Theme) */}
+              <div className={`p-3.5 rounded-xl border transition-all ${
+                winner === 'teamA' 
+                  ? 'bg-[#0f1f2e] border-sky-500 shadow-sky-glow' 
+                  : 'bg-[#0d0d12] border-[#22222e]'
+              }`}>
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-sky-400 flex items-center gap-1">
+                    🏸 Team A
                   </span>
-                )}
-              </div>
-
-              {/* Slot 1 */}
-              <div className="mb-2.5">
-                <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
-                  <span>Slot 1</span>
-                  {mode === 'strict_slots' && (
-                    <span className="text-[10px] text-sky-400 font-mono truncate ml-1 max-w-[140px]" title={`vs ${b1Name}`}>
-                      vs {b1Name} ({useIndividualStakes ? slot1Stake : baseStake} 🍾)
+                  {winner === 'teamA' && (
+                    <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-sky-500 text-black">
+                      WINNER
                     </span>
                   )}
-                </label>
-                <select
-                  aria-label="Team A Slot 1 Player"
-                  value={a1}
-                  onChange={(e) => setA1(e.target.value)}
-                  className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-sky-500 transition-colors min-h-[44px]"
-                >
-                  <option value="" disabled>Select Player</option>
-                  {activePlayers.map((p) => (
-                    <option key={p.id} value={p.id} disabled={p.id === a2 || p.id === b1 || p.id === b2}>
-                      {p.name} {p.id === a2 || p.id === b1 || p.id === b2 ? '(selected)' : ''}
-                    </option>
-                  ))}
-                </select>
+                </div>
+
+                {/* Slot 1 */}
+                <div className="mb-2.5">
+                  <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
+                    <span>Slot 1</span>
+                    {mode === 'strict_slots' && (
+                      <span className="text-[10px] text-sky-400 font-mono truncate ml-1 max-w-[140px]" title={`vs ${b1Name}`}>
+                        vs {b1Name} ({useIndividualStakes ? slot1Stake : baseStake} 🍾)
+                      </span>
+                    )}
+                  </label>
+                  <select
+                    aria-label="Team A Slot 1 Player"
+                    value={a1}
+                    onChange={(e) => handleSlotChange('a1', e.target.value)}
+                    className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-sky-500 transition-colors min-h-[44px]"
+                  >
+                    <option value="">Select Player</option>
+                    {activePlayers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}{getOtherSlotTag(p.id, 'a1')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Slot 2 */}
+                <div>
+                  <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
+                    <span>Slot 2</span>
+                    {mode === 'strict_slots' && (
+                      <span className="text-[10px] text-sky-400 font-mono truncate ml-1 max-w-[140px]" title={`vs ${b2Name}`}>
+                        vs {b2Name} ({useIndividualStakes ? slot2Stake : baseStake} 🍾)
+                      </span>
+                    )}
+                  </label>
+                  <select
+                    aria-label="Team A Slot 2 Player"
+                    value={a2}
+                    onChange={(e) => handleSlotChange('a2', e.target.value)}
+                    className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-sky-500 transition-colors min-h-[44px]"
+                  >
+                    <option value="">Select Player</option>
+                    {activePlayers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}{getOtherSlotTag(p.id, 'a2')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              {/* Slot 2 */}
-              <div>
-                <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
-                  <span>Slot 2</span>
-                  {mode === 'strict_slots' && (
-                    <span className="text-[10px] text-sky-400 font-mono truncate ml-1 max-w-[140px]" title={`vs ${b2Name}`}>
-                      vs {b2Name} ({useIndividualStakes ? slot2Stake : baseStake} 🍾)
+              {/* TEAM B (Sunset Orange Theme) */}
+              <div className={`p-3.5 rounded-xl border transition-all ${
+                winner === 'teamB' 
+                  ? 'bg-[#29160d] border-orange-500 shadow-orange-glow' 
+                  : 'bg-[#0d0d12] border-[#22222e]'
+              }`}>
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-orange-400 flex items-center gap-1">
+                    🏸 Team B
+                  </span>
+                  {winner === 'teamB' && (
+                    <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-orange-500 text-black">
+                      WINNER
                     </span>
                   )}
-                </label>
-                <select
-                  aria-label="Team A Slot 2 Player"
-                  value={a2}
-                  onChange={(e) => setA2(e.target.value)}
-                  className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-sky-500 transition-colors min-h-[44px]"
+                </div>
+
+                {/* Slot 1 */}
+                <div className="mb-2.5">
+                  <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
+                    <span>Slot 1</span>
+                    {mode === 'strict_slots' && (
+                      <span className="text-[10px] text-orange-400 font-mono truncate ml-1 max-w-[140px]" title={`vs ${a1Name}`}>
+                        vs {a1Name} ({useIndividualStakes ? slot1Stake : baseStake} 🍾)
+                      </span>
+                    )}
+                  </label>
+                  <select
+                    aria-label="Team B Slot 1 Player"
+                    value={b1}
+                    onChange={(e) => handleSlotChange('b1', e.target.value)}
+                    className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-orange-500 transition-colors min-h-[44px]"
+                  >
+                    <option value="">Select Player</option>
+                    {activePlayers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}{getOtherSlotTag(p.id, 'b1')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Slot 2 */}
+                <div>
+                  <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
+                    <span>Slot 2</span>
+                    {mode === 'strict_slots' && (
+                      <span className="text-[10px] text-orange-400 font-mono truncate ml-1 max-w-[140px]" title={`vs ${a2Name}`}>
+                        vs {a2Name} ({useIndividualStakes ? slot2Stake : baseStake} 🍾)
+                      </span>
+                    )}
+                  </label>
+                  <select
+                    aria-label="Team B Slot 2 Player"
+                    value={b2}
+                    onChange={(e) => handleSlotChange('b2', e.target.value)}
+                    className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-orange-500 transition-colors min-h-[44px]"
+                  >
+                    <option value="">Select Player</option>
+                    {activePlayers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}{getOtherSlotTag(p.id, 'b2')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* One-Tap Quick Pick Teams Bar */}
+          <div className="pt-3 border-t border-[#22222e] relative z-10">
+            <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
+              <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
+                Quick Pick Players
+              </span>
+              <div className="flex items-center gap-1 bg-[#0d0d12] p-0.5 rounded-lg border border-[#22222e]">
+                <button
+                  type="button"
+                  onClick={() => setQuickPickTeam('teamA')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-all ${
+                    quickPickTeam === 'teamA'
+                      ? 'bg-gradient-to-r from-cyan-500 to-sky-600 text-white shadow-sm'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
                 >
-                  <option value="" disabled>Select Player</option>
-                  {activePlayers.map((p) => (
-                    <option key={p.id} value={p.id} disabled={p.id === a1 || p.id === b1 || p.id === b2}>
-                      {p.name} {p.id === a1 || p.id === b1 || p.id === b2 ? '(selected)' : ''}
-                    </option>
-                  ))}
-                </select>
+                  Tap for Team A ({[a1, a2].filter(Boolean).length}/2)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuickPickTeam('teamB')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-all ${
+                    quickPickTeam === 'teamB'
+                      ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-sm'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Tap for Team B ({[b1, b2].filter(Boolean).length}/2)
+                </button>
               </div>
             </div>
 
-            {/* TEAM B (Sunset Orange Theme) */}
-            <div className={`p-3.5 rounded-xl border transition-all ${
-              winner === 'teamB' 
-                ? 'bg-[#29160d] border-orange-500 shadow-orange-glow' 
-                : 'bg-[#0d0d12] border-[#22222e]'
-            }`}>
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-orange-400 flex items-center gap-1">
-                  🏸 Team B
-                </span>
-                {winner === 'teamB' && (
-                  <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-orange-500 text-black">
-                    WINNER
-                  </span>
-                )}
-              </div>
+            <div className="flex flex-wrap gap-1.5">
+              {activePlayers.map((p) => {
+                const slotBadge =
+                  a1 === p.id ? 'A1' : a2 === p.id ? 'A2' : b1 === p.id ? 'B1' : b2 === p.id ? 'B2' : null;
+                const isTeamA = slotBadge === 'A1' || slotBadge === 'A2';
+                const isTeamB = slotBadge === 'B1' || slotBadge === 'B2';
 
-              {/* Slot 1 */}
-              <div className="mb-2.5">
-                <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
-                  <span>Slot 1</span>
-                  {mode === 'strict_slots' && (
-                    <span className="text-[10px] text-orange-400 font-mono truncate ml-1 max-w-[140px]" title={`vs ${a1Name}`}>
-                      vs {a1Name} ({useIndividualStakes ? slot1Stake : baseStake} 🍾)
-                    </span>
-                  )}
-                </label>
-                <select
-                  aria-label="Team B Slot 1 Player"
-                  value={b1}
-                  onChange={(e) => setB1(e.target.value)}
-                  className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-orange-500 transition-colors min-h-[44px]"
-                >
-                  <option value="" disabled>Select Player</option>
-                  {activePlayers.map((p) => (
-                    <option key={p.id} value={p.id} disabled={p.id === b2 || p.id === a1 || p.id === a2}>
-                      {p.name} {p.id === b2 || p.id === a1 || p.id === a2 ? '(selected)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Slot 2 */}
-              <div>
-                <label className="block text-[11px] font-bold text-zinc-300 mb-1 flex items-center justify-between">
-                  <span>Slot 2</span>
-                  {mode === 'strict_slots' && (
-                    <span className="text-[10px] text-orange-400 font-mono truncate ml-1 max-w-[140px]" title={`vs ${a2Name}`}>
-                      vs {a2Name} ({useIndividualStakes ? slot2Stake : baseStake} 🍾)
-                    </span>
-                  )}
-                </label>
-                <select
-                  aria-label="Team B Slot 2 Player"
-                  value={b2}
-                  onChange={(e) => setB2(e.target.value)}
-                  className="w-full bg-[#181822] border border-[#2a2a38] rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-orange-500 transition-colors min-h-[44px]"
-                >
-                  <option value="" disabled>Select Player</option>
-                  {activePlayers.map((p) => (
-                    <option key={p.id} value={p.id} disabled={p.id === b1 || p.id === a1 || p.id === a2}>
-                      {p.name} {p.id === b1 || p.id === a1 || p.id === a2 ? '(selected)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-label={`Quick pick ${p.name}`}
+                    onClick={() => handleQuickPickPlayer(p.id)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all active:scale-95 flex items-center gap-1.5 ${
+                      isTeamA
+                        ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                        : isTeamB
+                        ? 'bg-orange-500/20 border-orange-400 text-orange-200'
+                        : 'bg-[#181822] border-[#2a2a38] text-zinc-300 hover:border-zinc-500 hover:text-white'
+                    }`}
+                  >
+                    <span>{p.name}</span>
+                    {slotBadge && (
+                      <span
+                        className={`text-[9px] font-black px-1 py-0.2 rounded ${
+                          isTeamA ? 'bg-sky-500 text-black' : 'bg-orange-500 text-black'
+                        }`}
+                      >
+                        {slotBadge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -834,37 +1045,51 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
 
         {/* Winner Selector Buttons */}
         <div>
-          <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">
-            Select Winning Team
-          </label>
+          <div className="flex items-center justify-between mb-2">
+            <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider">
+              Select Winning Team
+            </label>
+            {!winner && (
+              <span className="text-[11px] font-semibold text-zinc-400">
+                Tap Team A or Team B
+              </span>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
-              onClick={() => setWinner('teamA')}
+              onClick={() => setWinner(winner === 'teamA' ? null : 'teamA')}
               className={`py-3.5 px-4 rounded-xl border text-sm font-extrabold flex items-center justify-center gap-2 transition-all min-h-[50px] active:scale-95 ${
                 winner === 'teamA'
                   ? 'bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 text-white border-cyan-400 shadow-cyan-glow font-black'
                   : 'bg-[#121217] border-[#2a2a38] text-zinc-300 hover:border-cyan-500/50 hover:text-white'
               }`}
             >
-              <Trophy className="w-5 h-5 stroke-[2.5] text-cyan-300" />
+              <Trophy className={`w-5 h-5 stroke-[2.5] ${winner === 'teamA' ? 'text-white' : 'text-cyan-400/70'}`} />
               <span>Team A Won 🏆</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setWinner('teamB')}
+              onClick={() => setWinner(winner === 'teamB' ? null : 'teamB')}
               className={`py-3.5 px-4 rounded-xl border text-sm font-extrabold flex items-center justify-center gap-2 transition-all min-h-[50px] active:scale-95 ${
                 winner === 'teamB'
                   ? 'bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 text-white border-orange-400 shadow-orange-glow font-black'
                   : 'bg-[#121217] border-[#2a2a38] text-zinc-300 hover:border-orange-500/50 hover:text-white'
               }`}
             >
-              <Trophy className="w-5 h-5 stroke-[2.5] text-amber-300" />
+              <Trophy className={`w-5 h-5 stroke-[2.5] ${winner === 'teamB' ? 'text-white' : 'text-amber-400/70'}`} />
               <span>Team B Won 🏆</span>
             </button>
           </div>
         </div>
+
+        {validationError && (
+          <div className="p-3 rounded-xl bg-red-950/80 border border-red-500/50 text-red-200 text-xs font-medium flex items-center gap-2">
+            <Info className="w-4 h-4 shrink-0 text-red-400" />
+            <span>{validationError}</span>
+          </div>
+        )}
 
         {/* Submit Match Button */}
         <button

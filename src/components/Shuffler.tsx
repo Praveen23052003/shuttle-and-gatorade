@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import type { Player } from '../types';
+import type { Player, ShuffledMatchLineup, ShuffledTeamPair, ShufflerState } from '../types';
 import { 
   Shuffle, 
   Users, 
@@ -18,23 +18,47 @@ interface ShufflerProps {
   onToggleSessionPlayer: (id: string) => void;
   onSelectAllSessionPlayers: () => void;
   onClearSessionPlayers: () => void;
+  shufflerState: ShufflerState;
+  onUpdateShufflerState: (updater: ShufflerState | ((prev: ShufflerState) => ShufflerState)) => void;
   onOpenRoster?: () => void;
   onAddPlayer?: (name: string) => boolean;
   onDeletePlayer?: (playerId: string) => boolean;
 }
 
-interface TeamPair {
-  teamIndex: number;
-  teamLabel: string;
-  player1: Player;
-  player2: Player;
+/** Unbiased random integer in [0, max) backed by crypto.getRandomValues */
+function secureRandomInt(max: number): number {
+  if (max <= 1) return 0;
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / max) * max;
+    let rand: number;
+    do {
+      window.crypto.getRandomValues(arr);
+      rand = arr[0];
+    } while (rand >= limit);
+    return rand % max;
+  }
+  return Math.floor(Math.random() * max);
 }
 
-interface MatchLineup {
-  matchIndex: number;
-  title: string;
-  teamA: TeamPair;
-  teamB: TeamPair;
+/** Multi-pass cryptographic Fisher-Yates shuffle */
+function cryptoShuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = secureRandomInt(i + 1);
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+  }
+  return result;
+}
+
+function makePairKey(id1: string, id2: string): string {
+  return id1 < id2 ? `${id1}|${id2}` : `${id2}|${id1}`;
+}
+
+function makeMatchupKey(pairKeyA: string, pairKeyB: string): string {
+  return pairKeyA < pairKeyB ? `${pairKeyA}#${pairKeyB}` : `${pairKeyB}#${pairKeyA}`;
 }
 
 export const Shuffler: React.FC<ShufflerProps> = ({
@@ -43,6 +67,8 @@ export const Shuffler: React.FC<ShufflerProps> = ({
   onToggleSessionPlayer,
   onSelectAllSessionPlayers,
   onClearSessionPlayers,
+  shufflerState,
+  onUpdateShufflerState,
   onOpenRoster,
   onAddPlayer,
   onDeletePlayer,
@@ -86,80 +112,129 @@ export const Shuffler: React.FC<ShufflerProps> = ({
     setShowQuickAdd(false);
   };
 
-  // Local shuffle state: completely isolated so it NEVER mutates "Currently on Court"
-  const [shuffledMatches, setShuffledMatches] = useState<MatchLineup[]>([]);
-  const [restingPlayer, setRestingPlayer] = useState<Player | null>(null);
-  const [soloTeam, setSoloTeam] = useState<TeamPair | null>(null);
-  const [shuffleCount, setShuffleCount] = useState<number>(0);
+  const { shuffledMatches, restingPlayer, soloTeam, shuffleCount } = shufflerState;
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
 
-  // Core random shuffle algorithm
+  // Core unbiased cryptographic shuffle with anti-repeat partner & bench rotation
   const performShuffle = useCallback(() => {
     if (effectivePool.length < 4) {
-      setShuffledMatches([]);
-      setRestingPlayer(null);
-      setSoloTeam(null);
+      onUpdateShufflerState((prev) => ({
+        ...prev,
+        shuffledMatches: [],
+        restingPlayer: null,
+        soloTeam: null,
+      }));
       return;
     }
 
     setIsAnimating(true);
     setTimeout(() => setIsAnimating(false), 300);
 
-    // Randomize pool order (Fisher-Yates)
-    const randomized = [...effectivePool];
-    for (let i = randomized.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [randomized[i], randomized[j]] = [randomized[j], randomized[i]];
-    }
+    onUpdateShufflerState((prev) => {
+      const prevPairSet = new Set(prev.lastPairKeys);
+      const prevMatchupSet = new Set(prev.lastMatchupKeys);
 
-    // Check for odd player (e.g. 5, 7, 9 players)
-    let benchOddPlayer: Player | null = null;
-    let poolToPair = randomized;
+      // 1. Handle odd player count cleanly so the same person doesn't sit out repeatedly
+      let benchOddPlayer: Player | null = null;
+      let poolToPair = [...effectivePool];
+      let nextRecentBenchIds = [...prev.recentBenchIds];
 
-    if (randomized.length % 2 !== 0) {
-      // Last person rests this round
-      benchOddPlayer = randomized[randomized.length - 1];
-      poolToPair = randomized.slice(0, randomized.length - 1);
-    }
-
-    // Create 2-player teams
-    const teams: TeamPair[] = [];
-    for (let i = 0; i < poolToPair.length; i += 2) {
-      const teamNum = Math.floor(i / 2) + 1;
-      teams.push({
-        teamIndex: teamNum,
-        teamLabel: `Team ${String.fromCharCode(64 + teamNum)}`, // Team A, Team B, Team C, etc.
-        player1: poolToPair[i],
-        player2: poolToPair[i + 1],
-      });
-    }
-
-    // Group teams into matches (Team 1 vs Team 2 = Match 1, Team 3 vs Team 4 = Match 2, etc.)
-    const matches: MatchLineup[] = [];
-    let standaloneTeam: TeamPair | null = null;
-
-    for (let m = 0; m < teams.length; m += 2) {
-      const matchNum = Math.floor(m / 2) + 1;
-      if (m + 1 < teams.length) {
-        matches.push({
-          matchIndex: matchNum,
-          title: matchNum === 1 ? 'Match 1 (Upcoming Showdown)' : `Match ${matchNum} (Next in Line)`,
-          teamA: teams[m],
-          teamB: teams[m + 1],
-        });
+      if (poolToPair.length % 2 !== 0) {
+        let eligibleBench = poolToPair.filter((p) => !nextRecentBenchIds.includes(p.id));
+        if (eligibleBench.length === 0) {
+          // Cycle complete: reset cycle while avoiding the exact last bench player
+          const lastBenchId = prev.restingPlayer?.id;
+          nextRecentBenchIds = [];
+          eligibleBench = poolToPair.filter((p) => p.id !== lastBenchId);
+          if (eligibleBench.length === 0) eligibleBench = poolToPair;
+        }
+        benchOddPlayer = eligibleBench[secureRandomInt(eligibleBench.length)];
+        nextRecentBenchIds.push(benchOddPlayer.id);
+        poolToPair = poolToPair.filter((p) => p.id !== benchOddPlayer!.id);
       } else {
-        // Single team waiting for an opponent (e.g. 6 players = 3 teams, Team C is up next)
-        standaloneTeam = teams[m];
+        nextRecentBenchIds = [];
       }
-    }
 
-    setShuffledMatches(matches);
-    setRestingPlayer(benchOddPlayer);
-    setSoloTeam(standaloneTeam);
-    setShuffleCount((prev) => prev + 1);
-  }, [effectivePool]);
+      // 2. Sample multiple cryptographic shuffles and pick randomly among the most novel ones
+      interface Candidate {
+        matches: ShuffledMatchLineup[];
+        standaloneTeam: ShuffledTeamPair | null;
+        pairKeys: string[];
+        matchupKeys: string[];
+        penalty: number;
+      }
 
-  // Initial shuffle on mount if none yet
+      const candidates: Candidate[] = [];
+      const sampleCount = 48;
+
+      for (let c = 0; c < sampleCount; c++) {
+        const randomized = cryptoShuffle(poolToPair);
+        const teams: ShuffledTeamPair[] = [];
+        const pairKeys: string[] = [];
+
+        for (let i = 0; i < randomized.length; i += 2) {
+          const teamNum = Math.floor(i / 2) + 1;
+          const p1 = randomized[i];
+          const p2 = randomized[i + 1];
+          pairKeys.push(makePairKey(p1.id, p2.id));
+          teams.push({
+            teamIndex: teamNum,
+            teamLabel: `Team ${String.fromCharCode(64 + teamNum)}`,
+            player1: p1,
+            player2: p2,
+          });
+        }
+
+        const matches: ShuffledMatchLineup[] = [];
+        const matchupKeys: string[] = [];
+        let standaloneTeam: ShuffledTeamPair | null = null;
+
+        for (let m = 0; m < teams.length; m += 2) {
+          const matchNum = Math.floor(m / 2) + 1;
+          if (m + 1 < teams.length) {
+            const pkA = makePairKey(teams[m].player1.id, teams[m].player2.id);
+            const pkB = makePairKey(teams[m + 1].player1.id, teams[m + 1].player2.id);
+            matchupKeys.push(makeMatchupKey(pkA, pkB));
+
+            matches.push({
+              matchIndex: matchNum,
+              title: matchNum === 1 ? 'Match 1 (Upcoming Showdown)' : `Match ${matchNum} (Next in Line)`,
+              teamA: teams[m],
+              teamB: teams[m + 1],
+            });
+          } else {
+            standaloneTeam = teams[m];
+          }
+        }
+
+        let penalty = 0;
+        for (const pk of pairKeys) {
+          if (prevPairSet.has(pk)) penalty += 4;
+        }
+        for (const mk of matchupKeys) {
+          if (prevMatchupSet.has(mk)) penalty += 10;
+        }
+
+        candidates.push({ matches, standaloneTeam, pairKeys, matchupKeys, penalty });
+      }
+
+      const minPenalty = Math.min(...candidates.map((cand) => cand.penalty));
+      const bestCandidates = candidates.filter((cand) => cand.penalty === minPenalty);
+      const chosen = bestCandidates[secureRandomInt(bestCandidates.length)];
+
+      return {
+        shuffledMatches: chosen.matches,
+        restingPlayer: benchOddPlayer,
+        soloTeam: chosen.standaloneTeam,
+        shuffleCount: prev.shuffleCount + 1,
+        lastPairKeys: chosen.pairKeys,
+        lastMatchupKeys: chosen.matchupKeys,
+        recentBenchIds: nextRecentBenchIds,
+      };
+    });
+  }, [effectivePool, onUpdateShufflerState]);
+
+  // Initial shuffle on first visit if none generated yet
   useEffect(() => {
     if (shuffleCount === 0 && effectivePool.length >= 4) {
       performShuffle();
