@@ -73,7 +73,7 @@ export const PairwiseLedger: React.FC<PairwiseLedgerProps> = ({
 
       {/* Empty State */}
       {debts.length === 0 ? (
-        <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-8 text-center my-6 shadow-xl">
+        <div className="tide-card border rounded-2xl p-8 text-center my-6">
           <div className="w-16 h-16 rounded-2xl bg-orange-500/20 border border-orange-500/40 text-orange-400 flex items-center justify-center mx-auto mb-3 shadow-orange-glow">
             <Sparkles className="w-8 h-8" />
           </div>
@@ -94,7 +94,7 @@ export const PairwiseLedger: React.FC<PairwiseLedgerProps> = ({
           {filteredDebts.map((debt) => (
             <div
               key={`${debt.debtorId}->${debt.creditorId}`}
-              className="bg-[#121217] border border-[#2a2a38] hover:border-[#38384d] rounded-2xl p-4 shadow-xl transition-all relative overflow-hidden group"
+              className="tide-card border hover:border-white/30 rounded-2xl p-4 transition-all relative overflow-hidden group"
             >
               {/* Highlight bar */}
               <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-gradient-to-b from-orange-500 to-amber-500" />

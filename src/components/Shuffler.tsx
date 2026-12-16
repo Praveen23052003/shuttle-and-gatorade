@@ -271,7 +271,7 @@ export const Shuffler: React.FC<ShufflerProps> = ({
       </div>
 
       {/* 2. Session Attendance Bar with Name Adder */}
-      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-3.5 mb-4 shadow-xl">
+      <div className="tide-card border rounded-2xl p-3.5 mb-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4 text-orange-400" />
@@ -442,10 +442,10 @@ export const Shuffler: React.FC<ShufflerProps> = ({
           {shuffledMatches.map((match) => (
             <div
               key={match.matchIndex}
-              className={`bg-[#121217] border rounded-2xl p-4 shadow-xl transition-all ${
+              className={`tide-card border rounded-2xl p-4 transition-all ${
                 match.matchIndex === 1
-                  ? 'border-purple-500/50 shadow-[0_0_20px_rgba(168,85,247,0.2)]'
-                  : 'border-[#2a2a38]'
+                  ? 'border-purple-400/55 shadow-[0_0_20px_rgba(168,85,247,0.2)]'
+                  : ''
               }`}
             >
               {/* Match Header */}
@@ -510,7 +510,7 @@ export const Shuffler: React.FC<ShufflerProps> = ({
 
           {/* Standalone Team (if odd number of teams, e.g. 6 players = 3 teams) */}
           {soloTeam && (
-            <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 shadow-md">
+            <div className="tide-card border rounded-2xl p-4">
               <div className="flex items-center gap-2 mb-2">
                 <Clock className="w-4 h-4 text-amber-400" />
                 <h3 className="text-xs font-bold text-amber-400 uppercase tracking-wider">

@@ -55,7 +55,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-[#09090b]/90 backdrop-blur-md border-b border-[#22222d] px-4 py-2.5">
+      <header className="sticky top-0 z-40 bg-black/45 backdrop-blur-md border-b border-white/10 px-4 py-2.5">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           {/* Logo & Brand */}
           <div 
@@ -96,7 +96,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             {/* Desktop Nav Items */}
-            <nav className="hidden md:flex items-center gap-1 ml-4 bg-[#121217] p-1 rounded-xl border border-[#2a2a38]">
+            <nav className="hidden md:flex items-center gap-1 ml-4 tide-subcard p-1 rounded-xl border">
               {navItems.map((item) => {
                 const isActive = activeTab === item.id;
                 
@@ -139,7 +139,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile Bottom Navigation Bar */}
       <nav 
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#09090b]/95 backdrop-blur-lg border-t border-[#22222d] px-2 py-1.5 pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-black/55 backdrop-blur-md border-t border-white/10 px-2 py-1.5 pb-safe"
       >
         <div className="flex items-center justify-around max-w-lg mx-auto">
           {navItems.map((item) => {

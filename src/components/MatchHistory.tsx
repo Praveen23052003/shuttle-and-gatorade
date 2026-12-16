@@ -182,10 +182,10 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
             return (
               <div
                 key={match.id}
-                className={`rounded-2xl p-4 shadow-xl border transition-all ${
+                className={`rounded-2xl p-4 border transition-all ${
                   customBetMatch
-                    ? 'bg-gradient-to-br from-purple-950/40 via-[#151221] to-indigo-950/30 border-purple-500/60 shadow-[0_0_24px_rgba(168,85,247,0.22)]'
-                    : 'bg-[#121217] border-[#2a2a38]'
+                    ? 'backdrop-blur-[6px] bg-gradient-to-br from-purple-950/45 via-[#151221]/45 to-indigo-950/35 border-purple-400/55 shadow-[0_0_24px_rgba(168,85,247,0.22)]'
+                    : 'tide-card'
                 }`}
               >
                 {/* Top header row */}
@@ -234,8 +234,8 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
                   <div
                     className={`p-2.5 rounded-xl border ${
                       aWon
-                        ? 'bg-sky-500/10 border-sky-500/50 text-white'
-                        : 'bg-[#0d0d12] border-[#22222e] text-zinc-400'
+                        ? 'bg-sky-500/15 border-sky-400/50 text-white'
+                        : 'tide-subcard text-zinc-400'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
@@ -264,8 +264,8 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
                   <div
                     className={`p-2.5 rounded-xl border ${
                       !aWon
-                        ? 'bg-orange-500/10 border-orange-500/50 text-white'
-                        : 'bg-[#0d0d12] border-[#22222e] text-zinc-400'
+                        ? 'bg-orange-500/15 border-orange-400/50 text-white'
+                        : 'tide-subcard text-zinc-400'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
@@ -292,7 +292,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
                 </div>
 
                 {/* Debts generated */}
-                <div className="bg-[#0d0d12] border border-[#22222e] rounded-xl p-2.5 text-xs">
+                <div className="tide-subcard border rounded-xl p-2.5 text-xs">
                   <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block mb-1">
                     Debts Generated
                   </span>

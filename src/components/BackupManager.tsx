@@ -215,7 +215,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
       </div>
 
       {/* Storage Meter Card */}
-      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 mb-4 shadow-xl">
+      <div className="tide-card border rounded-2xl p-4 mb-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <HardDrive className="w-4 h-4 text-orange-400" />
@@ -254,7 +254,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
       </div>
 
       {/* WhatsApp Quick Share Card */}
-      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 mb-4 shadow-xl">
+      <div className="tide-card border rounded-2xl p-4 mb-4">
         <div className="flex items-start justify-between gap-3 mb-2.5">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/30 flex items-center justify-center">
@@ -293,7 +293,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
       </div>
 
       {/* Export & Backup Section */}
-      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 mb-4 shadow-xl space-y-3">
+      <div className="tide-card border rounded-2xl p-4 mb-4 space-y-3">
         <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
           <Download className="w-4 h-4 text-orange-400" />
           <span>Export &amp; Notepad Backup</span>
@@ -353,7 +353,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
       </div>
 
       {/* Storage Cleaner & Reset Section */}
-      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 shadow-xl space-y-2.5">
+      <div className="tide-card border rounded-2xl p-4 space-y-2.5">
         <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
           <Trash2 className="w-4 h-4 text-orange-400" />
           <span>Space Cleaner &amp; Reset</span>

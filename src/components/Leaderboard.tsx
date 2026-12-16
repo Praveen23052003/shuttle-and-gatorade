@@ -89,7 +89,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
           return (
             <div
               key={stat.playerId}
-              className="bg-[#121217] border border-[#2a2a38] hover:border-[#38384d] rounded-2xl p-4 shadow-xl transition-all"
+              className="tide-card border hover:border-white/30 rounded-2xl p-4 transition-all"
             >
               {/* Header: Rank + Name + Won Stakes & Net Badges */}
               <div className="flex items-start justify-between mb-2 gap-2">
@@ -139,7 +139,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
               </div>
 
               {/* Performance Metrics Grid */}
-              <div className="grid grid-cols-5 gap-1.5 bg-[#0d0d12] p-2 rounded-xl border border-[#20202c] text-center text-xs mt-3">
+              <div className="grid grid-cols-5 gap-1.5 tide-subcard p-2 rounded-xl border text-center text-xs mt-3">
                 {/* Stakes Won */}
                 <div>
                   <span className="text-[10px] text-zinc-400 font-medium flex items-center justify-center gap-0.5">

@@ -579,7 +579,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         </div>
       )}
       {/* 1. Session Attendance Bar with Name Adder */}
-      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-3.5 mb-4 shadow-xl">
+      <div className="tide-card border rounded-2xl p-3.5 mb-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4 text-orange-400" />
@@ -751,17 +751,17 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         </div>
 
         {/* Badminton Court Visualizer Container */}
-        <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 shadow-2xl relative court-pattern space-y-3">
+        <div className="tide-card border rounded-2xl p-4 relative court-pattern space-y-3">
           {/* Court center line */}
           <div className="relative">
-            <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[2px] bg-[#2a2a38] pointer-events-none" />
+            <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[2px] bg-white/15 pointer-events-none" />
 
             <div className="grid grid-cols-2 gap-3 relative z-20">
               {/* TEAM A (Sky Blue Theme, Green when Winner Selected) */}
               <div className={`p-3.5 rounded-xl border transition-all ${
                 winner === 'teamA' 
-                  ? 'bg-[#0c2419] border-emerald-500 shadow-[0_0_25px_rgba(16,185,129,0.3)]' 
-                  : 'bg-[#0d0d12] border-[#22222e]'
+                  ? 'bg-emerald-950/45 border-emerald-500 shadow-[0_0_25px_rgba(16,185,129,0.3)]' 
+                  : 'tide-subcard'
               }`}>
                 <div className="flex items-center justify-between mb-2.5">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-sky-400 flex items-center gap-1">
@@ -818,8 +818,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               {/* TEAM B (Sunset Orange Theme, Green when Winner Selected) */}
               <div className={`p-3.5 rounded-xl border transition-all ${
                 winner === 'teamB' 
-                  ? 'bg-[#0c2419] border-emerald-500 shadow-[0_0_25px_rgba(16,185,129,0.3)]' 
-                  : 'bg-[#0d0d12] border-[#22222e]'
+                  ? 'bg-emerald-950/45 border-emerald-500 shadow-[0_0_25px_rgba(16,185,129,0.3)]' 
+                  : 'tide-subcard'
               }`}>
                 <div className="flex items-center justify-between mb-2.5">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-orange-400 flex items-center gap-1">
@@ -946,7 +946,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         </div>
 
         {/* Stakes Configuration Card */}
-        <div className="bg-[#121217] border border-[#2a2a38] rounded-xl p-3.5 space-y-3">
+        <div className="tide-card border rounded-xl p-3.5 space-y-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-1.5 text-xs font-bold text-white">
               <Wine className="w-4 h-4 text-orange-400" />
@@ -981,8 +981,8 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
           </div>
 
           {!useIndividualStakes ? (
-            <div className="flex items-center justify-between bg-[#0d0d12] p-2.5 rounded-lg border border-[#22222e]">
-              <span className="text-xs text-zinc-300">Base Stake / Matchup</span>
+            <div className="flex items-center justify-between tide-subcard p-2.5 rounded-lg border">
+              <span className="text-xs text-zinc-200">Base Stake / Matchup</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1005,7 +1005,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
             </div>
           ) : (
             <div className="space-y-2">
-              <div className="flex items-center justify-between bg-[#0d0d12] p-2.5 rounded-lg border border-[#22222e]">
+              <div className="flex items-center justify-between tide-subcard p-2.5 rounded-lg border">
                 <div className="text-xs text-zinc-300 flex items-center gap-1.5 flex-wrap">
                   <span className="font-extrabold text-sky-400">Slot 1:</span>
                   <span className="text-white font-bold">{a1Name}</span>
@@ -1033,7 +1033,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between bg-[#0d0d12] p-2.5 rounded-lg border border-[#22222e]">
+              <div className="flex items-center justify-between tide-subcard p-2.5 rounded-lg border">
                 <div className="text-xs text-zinc-300 flex items-center gap-1.5 flex-wrap">
                   <span className="font-extrabold text-orange-400">Slot 2:</span>
                   <span className="text-white font-bold">{a2Name}</span>
@@ -1213,10 +1213,10 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
         </div>
 
         {/* Optional Score & Notes */}
-        <div className="bg-[#121217] border border-[#2a2a38] rounded-xl p-3 space-y-2.5">
+        <div className="tide-card border rounded-xl p-3 space-y-2.5">
           <div className="flex items-center gap-3">
             <div className="flex-1">
-              <label className="block text-[10px] font-bold text-zinc-400 mb-1">Score (Team A)</label>
+              <label className="block text-[10px] font-bold text-zinc-300 mb-1">Score (Team A)</label>
               <input
                 type="number"
                 min="0"
@@ -1224,12 +1224,12 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 value={scoreA}
                 onChange={(e) => setScoreA(e.target.value)}
                 placeholder="21"
-                className="w-full bg-[#0d0d12] border border-[#2a2a38] rounded-lg px-3 py-2 text-xs font-bold text-white text-center focus:outline-none focus:border-sky-500 min-h-[44px]"
+                className="w-full tide-subcard border rounded-lg px-3 py-2 text-xs font-bold text-white text-center focus:outline-none focus:border-sky-500 min-h-[44px]"
               />
             </div>
-            <span className="text-zinc-600 font-bold mt-4">:</span>
+            <span className="text-zinc-500 font-bold mt-4">:</span>
             <div className="flex-1">
-              <label className="block text-[10px] font-bold text-zinc-400 mb-1">Score (Team B)</label>
+              <label className="block text-[10px] font-bold text-zinc-300 mb-1">Score (Team B)</label>
               <input
                 type="number"
                 min="0"
@@ -1237,7 +1237,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
                 value={scoreB}
                 onChange={(e) => setScoreB(e.target.value)}
                 placeholder="18"
-                className="w-full bg-[#0d0d12] border border-[#2a2a38] rounded-lg px-3 py-2 text-xs font-bold text-white text-center focus:outline-none focus:border-orange-500 min-h-[44px]"
+                className="w-full tide-subcard border rounded-lg px-3 py-2 text-xs font-bold text-white text-center focus:outline-none focus:border-orange-500 min-h-[44px]"
               />
             </div>
           </div>
@@ -1248,7 +1248,7 @@ export const MatchSetup: React.FC<MatchSetupProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Match notes (e.g. Final decider smash point)"
-              className="w-full bg-[#0d0d12] border border-[#2a2a38] rounded-lg px-3 py-2 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-500 min-h-[44px]"
+              className="w-full tide-subcard border rounded-lg px-3 py-2 text-xs text-zinc-200 placeholder-zinc-400 focus:outline-none focus:border-zinc-400 min-h-[44px]"
             />
           </div>
         </div>
