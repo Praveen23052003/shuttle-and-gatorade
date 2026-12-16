@@ -22,7 +22,7 @@ export const SettleModal: React.FC<SettleModalProps> = ({ debt, onClose, onConfi
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl w-full max-w-md p-6 shadow-2xl relative text-left">
+      <div className="glass-panel border border-white/20 rounded-2xl w-full max-w-md p-6 shadow-2xl relative text-left">
         {/* Close Button */}
         <button
           onClick={onClose}
@@ -119,14 +119,14 @@ export const SettleModal: React.FC<SettleModalProps> = ({ debt, onClose, onConfi
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-3 px-4 rounded-xl border border-[#2a2a38] text-zinc-300 font-semibold hover:bg-[#181822] transition-colors min-h-[44px]"
+            className="glass-gloss flex-1 py-3 px-4 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-zinc-200 font-semibold transition-all min-h-[44px]"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={() => handleSettle(settleAmount)}
-            className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white font-extrabold shadow-orange-glow transition-all flex items-center justify-center gap-2 min-h-[44px]"
+            className="glass-gloss flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-orange-500/90 to-amber-500/90 hover:brightness-110 text-white font-extrabold shadow-orange-glow transition-all flex items-center justify-center gap-2 min-h-[44px]"
           >
             <Check className="w-5 h-5 stroke-[2.5]" />
             <span>Mark Paid ({settleAmount})</span>

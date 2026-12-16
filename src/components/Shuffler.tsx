@@ -259,10 +259,10 @@ export const Shuffler: React.FC<ShufflerProps> = ({
           type="button"
           onClick={performShuffle}
           disabled={effectivePool.length < 4}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all min-h-[44px] active:scale-95 shadow-purple-glow ${
+          className={`glass-gloss flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all min-h-[44px] active:scale-95 shadow-purple-glow ${
             effectivePool.length < 4
-              ? 'bg-[#181822] text-zinc-500 cursor-not-allowed border border-[#2a2a38]'
-              : 'bg-gradient-to-r from-purple-600 via-violet-500 to-pink-500 text-white hover:brightness-110'
+              ? 'bg-white/[0.06] text-zinc-500 cursor-not-allowed border border-white/10'
+              : 'bg-gradient-to-r from-purple-600/90 via-violet-500/90 to-pink-500/90 text-white hover:brightness-110 border border-purple-300/40'
           }`}
         >
           <RefreshCw className={`w-4 h-4 ${isAnimating ? 'animate-spin' : ''}`} />
@@ -271,7 +271,7 @@ export const Shuffler: React.FC<ShufflerProps> = ({
       </div>
 
       {/* 2. Session Attendance Bar with Name Adder */}
-      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-3.5 mb-4 shadow-xl">
+      <div className="glass-panel border border-white/15 rounded-2xl p-3.5 mb-4 shadow-xl">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4 text-orange-400" />
@@ -288,7 +288,7 @@ export const Shuffler: React.FC<ShufflerProps> = ({
                   setQuickAddError(null);
                   setShowQuickAdd(true);
                 }}
-                className="flex items-center gap-1 text-orange-400 hover:text-orange-300 font-extrabold bg-[#1c1c26] hover:bg-[#252534] px-2.5 py-1 rounded-lg border border-orange-500/30 transition-all active:scale-95 shadow-sm"
+                className="glass-gloss flex items-center gap-1 text-orange-300 hover:text-white font-extrabold bg-white/[0.08] hover:bg-orange-500/30 px-2.5 py-1 rounded-lg border border-orange-400/40 transition-all active:scale-95 shadow-sm"
                 title="Add a new player to roster and attendance"
               >
                 <UserPlus className="w-3.5 h-3.5" />
@@ -316,7 +316,7 @@ export const Shuffler: React.FC<ShufflerProps> = ({
 
         {/* Inline Quick Add Form */}
         {showQuickAdd && (
-          <form onSubmit={handleQuickAddSubmit} className="mb-3 p-2.5 rounded-xl bg-[#0d0d12] border border-orange-500/40 animate-in fade-in duration-150">
+          <form onSubmit={handleQuickAddSubmit} className="mb-3 p-2.5 rounded-xl glass-subpanel border border-orange-400/40 animate-in fade-in duration-150">
             <div className="flex items-center gap-2">
               <input
                 type="text"
@@ -327,11 +327,11 @@ export const Shuffler: React.FC<ShufflerProps> = ({
                   setQuickAddError(null);
                 }}
                 placeholder="Enter player name (e.g. Ramesh)..."
-                className="flex-1 bg-[#181822] border border-[#2e2e40] rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500 min-h-[38px]"
+                className="flex-1 bg-black/50 border border-white/15 rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500 min-h-[38px]"
               />
               <button
                 type="submit"
-                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white font-extrabold text-xs shadow-md transition-all active:scale-95 min-h-[38px]"
+                className="glass-gloss px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-orange-500/90 to-amber-500/90 hover:brightness-110 text-white font-extrabold text-xs shadow-md transition-all active:scale-95 min-h-[38px]"
               >
                 Add &amp; Check In
               </button>
@@ -342,7 +342,7 @@ export const Shuffler: React.FC<ShufflerProps> = ({
                   setQuickName('');
                   setQuickAddError(null);
                 }}
-                className="px-2.5 py-1.5 rounded-xl bg-[#1e1e28] text-zinc-400 hover:text-white text-xs min-h-[38px] transition-colors"
+                className="glass-gloss px-2.5 py-1.5 rounded-xl bg-white/[0.08] text-zinc-300 hover:text-white text-xs min-h-[38px] transition-colors"
               >
                 Cancel
               </button>
@@ -362,10 +362,10 @@ export const Shuffler: React.FC<ShufflerProps> = ({
             return (
               <div
                 key={p.id}
-                className={`group relative inline-flex items-center rounded-xl transition-all shadow-sm ${
+                className={`glass-gloss group relative inline-flex items-center rounded-xl transition-all shadow-sm ${
                   isSelected
-                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black shadow-orange-glow'
-                    : 'bg-[#14141c] text-zinc-300 border border-[#2a2a38] hover:border-[#3b3b4f] hover:text-white'
+                    ? 'bg-gradient-to-r from-orange-500/90 to-amber-500/90 text-white font-black shadow-orange-glow border border-orange-300/40'
+                    : 'bg-white/[0.07] text-zinc-200 border border-white/15 hover:bg-white/[0.12] hover:text-white'
                 }`}
               >
                 <button
@@ -442,10 +442,10 @@ export const Shuffler: React.FC<ShufflerProps> = ({
           {shuffledMatches.map((match) => (
             <div
               key={match.matchIndex}
-              className={`bg-[#121217] border rounded-2xl p-4 shadow-xl transition-all ${
+              className={`glass-panel border rounded-2xl p-4 shadow-xl transition-all ${
                 match.matchIndex === 1
-                  ? 'border-purple-500/50 shadow-[0_0_20px_rgba(168,85,247,0.2)]'
-                  : 'border-[#2a2a38]'
+                  ? 'border-purple-400/60 shadow-[0_0_20px_rgba(168,85,247,0.22)]'
+                  : 'border-white/15'
               }`}
             >
               {/* Match Header */}
@@ -510,7 +510,7 @@ export const Shuffler: React.FC<ShufflerProps> = ({
 
           {/* Standalone Team (if odd number of teams, e.g. 6 players = 3 teams) */}
           {soloTeam && (
-            <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 shadow-md">
+            <div className="glass-panel border border-white/15 rounded-2xl p-4 shadow-md">
               <div className="flex items-center gap-2 mb-2">
                 <Clock className="w-4 h-4 text-amber-400" />
                 <h3 className="text-xs font-bold text-amber-400 uppercase tracking-wider">

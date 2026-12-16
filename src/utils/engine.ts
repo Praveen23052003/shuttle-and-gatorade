@@ -709,13 +709,15 @@ export function computePlayerStats(
       wins: 0,
       losses: 0,
       winRate: 0,
+      gatoradesWon: 0,
+      gatoradesLost: 0,
       toGive: 0,
       toReceive: 0,
       netBalance: 0,
     });
   }
 
-  // Calculate matches and win counts
+  // Calculate matches, win counts, and total Gatorade stakes won/lost
   for (const match of matches) {
     const teamAPlayers = [match.teamA.slot1PlayerId, match.teamA.slot2PlayerId];
     const teamBPlayers = [match.teamB.slot1PlayerId, match.teamB.slot2PlayerId];
@@ -735,6 +737,17 @@ export function computePlayerStats(
         stat.matchesPlayed += 1;
         if (match.winner === 'teamB') stat.wins += 1;
         else stat.losses += 1;
+      }
+    }
+
+    for (const debt of match.debtsGenerated) {
+      const creditorStat = statsMap.get(debt.creditorId);
+      if (creditorStat) {
+        creditorStat.gatoradesWon += debt.amount;
+      }
+      const debtorStat = statsMap.get(debt.debtorId);
+      if (debtorStat) {
+        debtorStat.gatoradesLost += debt.amount;
       }
     }
   }
@@ -759,11 +772,12 @@ export function computePlayerStats(
       : 0;
   }
 
-  // Sort by net balance desc, then win rate desc
+  // Rank primarily by Gatorade stakes won desc, then net balance desc, then wins & win rate desc
   return Array.from(statsMap.values()).sort((a, b) => {
+    if (b.gatoradesWon !== a.gatoradesWon) return b.gatoradesWon - a.gatoradesWon;
     if (b.netBalance !== a.netBalance) return b.netBalance - a.netBalance;
-    if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-    return b.wins - a.wins;
+    if (b.wins !== a.wins) return b.wins - a.wins;
+    return b.winRate - a.winRate;
   });
 }
 

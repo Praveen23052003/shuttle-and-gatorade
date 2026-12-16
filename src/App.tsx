@@ -464,11 +464,26 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col font-sans selection:bg-orange-500 selection:text-white relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#060609] text-zinc-100 flex flex-col font-sans selection:bg-orange-500 selection:text-white relative overflow-x-hidden">
+      {/* Looping Video Background */}
+      <video
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="auto"
+        aria-hidden="true"
+        className="fixed inset-0 w-full h-full object-cover pointer-events-none z-0 opacity-75"
+      >
+        <source src="/background.mp4" type="video/mp4" />
+      </video>
+      {/* Contrast Scrim Over Video */}
+      <div className="fixed inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/70 pointer-events-none z-0" />
+
       {/* Dynamic Ambient Background Glows */}
-      <div className="fixed -top-32 -left-32 w-96 h-96 rounded-full bg-cyan-500/[0.08] blur-[120px] pointer-events-none" />
-      <div className="fixed top-1/4 -right-32 w-96 h-96 rounded-full bg-orange-500/[0.09] blur-[130px] pointer-events-none" />
-      <div className="fixed -bottom-32 left-1/3 w-96 h-96 rounded-full bg-purple-600/[0.07] blur-[140px] pointer-events-none" />
+      <div className="fixed -top-32 -left-32 w-96 h-96 rounded-full bg-cyan-500/[0.08] blur-[120px] pointer-events-none z-0" />
+      <div className="fixed top-1/4 -right-32 w-96 h-96 rounded-full bg-orange-500/[0.09] blur-[130px] pointer-events-none z-0" />
+      <div className="fixed -bottom-32 left-1/3 w-96 h-96 rounded-full bg-purple-600/[0.07] blur-[140px] pointer-events-none z-0" />
 
       {/* Animated Opening Splash Screen */}
       <SplashScreen />
@@ -486,7 +501,7 @@ export function App() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 w-full max-w-5xl mx-auto px-2 sm:px-4 py-2 pb-24 md:pb-8">
+      <main className="flex-1 w-full max-w-5xl mx-auto px-2 sm:px-4 py-2 pb-24 md:pb-8 relative z-10">
         {activeTab === 'match' && (
           <MatchSetup
             players={state.players}
@@ -568,7 +583,7 @@ export function App() {
       {/* Debts / Settlement Modal (Accessible via top navbar bottle badge) */}
       {showDebtsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl w-full max-w-lg p-5 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+          <div className="glass-panel border border-white/20 rounded-2xl w-full max-w-lg p-5 shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <PairwiseLedger
               debts={netDebts}
               onOpenSettleModal={(debt) => {
@@ -584,7 +599,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setShowDebtsModal(false)}
-              className="mt-3 w-full py-2.5 px-3 rounded-xl border border-[#2a2a38] text-zinc-300 font-semibold text-xs hover:bg-[#1e1e28] transition-colors"
+              className="glass-gloss mt-3 w-full py-2.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-zinc-200 font-semibold text-xs transition-all"
             >
               Close
             </button>

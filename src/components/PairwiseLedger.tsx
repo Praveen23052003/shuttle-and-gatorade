@@ -49,7 +49,7 @@ export const PairwiseLedger: React.FC<PairwiseLedgerProps> = ({
           <button
             type="button"
             onClick={onOpenCustomBetModal}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#1c1c26] hover:bg-[#252534] border border-[#2a2a38] text-orange-400 text-xs font-extrabold shadow-sm active:scale-95 transition-all min-h-[38px]"
+            className="glass-gloss flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-orange-300 text-xs font-extrabold shadow-sm active:scale-95 transition-all min-h-[38px]"
           >
             <PlusCircle className="w-4 h-4" />
             <span>+ Add Raised Bet</span>
@@ -130,12 +130,12 @@ export const PairwiseLedger: React.FC<PairwiseLedgerProps> = ({
                 </div>
 
                 {/* Settle Action Buttons */}
-                <div className="flex items-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#22222e]">
+                <div className="flex items-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-white/10">
                   {debt.amount > 1 && (
                     <button
                       type="button"
                       onClick={() => onQuickSettleOne(debt)}
-                      className="px-3 py-2 rounded-xl bg-[#181822] hover:bg-[#252534] border border-[#2a2a38] text-zinc-200 hover:text-white text-xs font-bold transition-all min-h-[44px] flex items-center gap-1 active:scale-95"
+                      className="glass-gloss px-3 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] border border-white/20 text-zinc-100 hover:text-white text-xs font-bold transition-all min-h-[44px] flex items-center gap-1 active:scale-95"
                       title="Settle 1 bottle immediately"
                     >
                       <span>-1 🍾</span>
@@ -145,7 +145,7 @@ export const PairwiseLedger: React.FC<PairwiseLedgerProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenSettleModal(debt)}
-                    className="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white font-black text-xs shadow-orange-glow transition-all min-h-[44px] flex items-center justify-center gap-1.5 active:scale-95"
+                    className="glass-gloss flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-gradient-to-r from-orange-500/90 to-amber-500/90 hover:brightness-110 text-white font-black text-xs shadow-orange-glow transition-all min-h-[44px] flex items-center justify-center gap-1.5 active:scale-95"
                   >
                     <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
                     <span>Settle / Paid</span>

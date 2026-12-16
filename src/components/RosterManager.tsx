@@ -42,7 +42,7 @@ export const RosterManager: React.FC<RosterManagerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl w-full max-w-md p-6 shadow-2xl relative max-h-[85vh] flex flex-col">
+      <div className="glass-panel border border-white/20 rounded-2xl w-full max-w-md p-6 shadow-2xl relative max-h-[85vh] flex flex-col">
         {/* Close Button */}
         <button
           onClick={onClose}
@@ -78,7 +78,7 @@ export const RosterManager: React.FC<RosterManagerProps> = ({
             />
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white font-black text-xs shadow-orange-glow transition-all flex items-center gap-1.5 min-h-[44px]"
+              className="glass-gloss px-4 py-2 rounded-xl bg-gradient-to-r from-orange-500/90 to-amber-500/90 hover:brightness-110 text-white font-black text-xs shadow-orange-glow transition-all flex items-center gap-1.5 min-h-[44px]"
             >
               <UserPlus className="w-4 h-4 stroke-[2.5]" />
               <span>Add</span>

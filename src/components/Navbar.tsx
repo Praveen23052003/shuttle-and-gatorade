@@ -55,14 +55,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-[#09090b]/90 backdrop-blur-md border-b border-[#22222d] px-4 py-2.5">
+      <header className="sticky top-0 z-40 bg-black/55 backdrop-blur-xl border-b border-white/15 px-4 py-2.5 shadow-lg">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           {/* Logo & Brand */}
           <div 
             onClick={() => setActiveTab('match')}
             className="flex items-center gap-2.5 cursor-pointer group select-none"
           >
-            <div className="w-10 h-10 rounded-xl overflow-hidden bg-black border border-[#2e2e40] flex items-center justify-center p-0.5 shadow-md group-hover:scale-105 group-active:scale-95 group-hover:border-orange-500/50 group-hover:shadow-[0_0_15px_rgba(249,115,22,0.4)] transition-all">
+            <div className="w-10 h-10 rounded-xl overflow-hidden bg-black/60 backdrop-blur-md border border-white/20 flex items-center justify-center p-0.5 shadow-md group-hover:scale-105 group-active:scale-95 group-hover:border-orange-500/50 group-hover:shadow-[0_0_15px_rgba(249,115,22,0.4)] transition-all">
               <img 
                 src="/favicon.png" 
                 alt="Shuttle & Gatorade Logo" 
@@ -85,10 +85,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={() => (onOpenDebts ? onOpenDebts() : setActiveTab('board'))}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition-all ${
+              className={`glass-gloss flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition-all ${
                 totalDebtsAmount > 0
-                  ? 'bg-gradient-to-r from-orange-500/20 via-amber-500/20 to-orange-500/10 border-orange-500/50 text-orange-300 shadow-[0_0_15px_rgba(249,115,22,0.3)] hover:brightness-110 active:scale-95'
-                  : 'bg-[#181822] border-[#2a2a38] text-zinc-300 hover:border-zinc-600'
+                  ? 'bg-gradient-to-r from-orange-500/35 via-amber-500/30 to-orange-500/20 border-orange-400/60 text-orange-200 shadow-[0_0_15px_rgba(249,115,22,0.3)] hover:brightness-110 active:scale-95'
+                  : 'bg-white/[0.08] border-white/20 text-zinc-200 hover:bg-white/[0.14]'
               }`}
             >
               <Wine className="w-3.5 h-3.5 text-orange-400" />
@@ -96,17 +96,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             {/* Desktop Nav Items */}
-            <nav className="hidden md:flex items-center gap-1 ml-4 bg-[#121217] p-1 rounded-xl border border-[#2a2a38]">
+            <nav className="hidden md:flex items-center gap-1 ml-4 glass-subpanel p-1 rounded-xl border border-white/15">
               {navItems.map((item) => {
                 const isActive = activeTab === item.id;
                 
                 // Vibrant color persona per tab
                 const activeStyles: Record<TabType, string> = {
-                  match: 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-orange-glow font-black',
-                  shuffler: 'bg-gradient-to-r from-purple-600 via-violet-500 to-indigo-600 text-white shadow-purple-glow font-black',
-                  board: 'bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black shadow-gold-glow font-black',
-                  history: 'bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 text-white shadow-cyan-glow font-black',
-                  backup: 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-emerald-glow font-black',
+                  match: 'glass-gloss bg-gradient-to-r from-orange-500/90 to-amber-500/90 text-white shadow-orange-glow font-black',
+                  shuffler: 'glass-gloss bg-gradient-to-r from-purple-600/90 via-violet-500/90 to-indigo-600/90 text-white shadow-purple-glow font-black',
+                  board: 'glass-gloss bg-gradient-to-r from-amber-400/95 via-yellow-400/95 to-amber-500/95 text-black shadow-gold-glow font-black',
+                  history: 'glass-gloss bg-gradient-to-r from-cyan-500/90 via-sky-500/90 to-blue-600/90 text-white shadow-cyan-glow font-black',
+                  backup: 'glass-gloss bg-gradient-to-r from-emerald-500/90 to-teal-600/90 text-white shadow-emerald-glow font-black',
                 };
 
                 return (
@@ -116,7 +116,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all relative ${
                       isActive
                         ? activeStyles[item.id]
-                        : 'text-zinc-400 hover:text-white hover:bg-[#1c1c26]'
+                        : 'text-zinc-300 hover:text-white hover:bg-white/10'
                     }`}
                   >
                     {item.icon}
@@ -139,7 +139,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile Bottom Navigation Bar */}
       <nav 
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#09090b]/95 backdrop-blur-lg border-t border-[#22222d] px-2 py-1.5 pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-black/65 backdrop-blur-xl border-t border-white/15 px-2 py-1.5 pb-safe"
       >
         <div className="flex items-center justify-around max-w-lg mx-auto">
           {navItems.map((item) => {

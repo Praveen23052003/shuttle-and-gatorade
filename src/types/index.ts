@@ -62,6 +62,8 @@ export interface PlayerStats {
   wins: number;
   losses: number;
   winRate: number; // Percentage 0-100
+  gatoradesWon: number;  // Total Gatorade stakes won across all matches
+  gatoradesLost: number; // Total Gatorade stakes lost across all matches
   toGive: number;     // Total net Gatorades this player owes
   toReceive: number;  // Total net Gatorades owed to this player
   netBalance: number; // toReceive - toGive (positive = up Gatorades, negative = in debt)
