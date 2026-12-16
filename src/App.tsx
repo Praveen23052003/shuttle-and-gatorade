@@ -583,7 +583,7 @@ export function App() {
       {/* Debts / Settlement Modal (Accessible via top navbar bottle badge) */}
       {showDebtsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="glass-panel border border-white/20 rounded-2xl w-full max-w-lg p-5 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+          <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl w-full max-w-lg p-5 shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <PairwiseLedger
               debts={netDebts}
               onOpenSettleModal={(debt) => {
@@ -599,7 +599,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setShowDebtsModal(false)}
-              className="glass-gloss mt-3 w-full py-2.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-zinc-200 font-semibold text-xs transition-all"
+              className="mt-3 w-full py-2.5 px-3 rounded-xl border border-[#2a2a38] text-zinc-300 font-semibold text-xs hover:bg-[#1e1e28] transition-colors"
             >
               Close
             </button>

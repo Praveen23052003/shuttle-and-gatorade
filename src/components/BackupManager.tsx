@@ -215,7 +215,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
       </div>
 
       {/* Storage Meter Card */}
-      <div className="glass-panel border border-white/15 rounded-2xl p-4 mb-4 shadow-xl">
+      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 mb-4 shadow-xl">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <HardDrive className="w-4 h-4 text-orange-400" />
@@ -229,7 +229,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
         </div>
 
         {/* Progress Bar */}
-        <div className="w-full glass-subpanel rounded-full h-2.5 overflow-hidden mb-3 border border-white/10">
+        <div className="w-full bg-[#0d0d12] rounded-full h-2.5 overflow-hidden mb-3 border border-[#2a2a38]">
           <div
             className="bg-gradient-to-r from-orange-500 to-amber-500 h-2.5 rounded-full transition-all duration-500"
             style={{ width: `${Math.max(2, storageInfo.percent)}%` }}
@@ -237,16 +237,16 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
         </div>
 
         {/* Counts Grid */}
-        <div className="grid grid-cols-3 gap-2 text-center pt-2 border-t border-white/10 text-xs">
-          <div className="glass-subpanel p-2 rounded-xl border border-white/10">
+        <div className="grid grid-cols-3 gap-2 text-center pt-2 border-t border-[#22222e] text-xs">
+          <div className="bg-[#0d0d12] p-2 rounded-xl border border-[#22222e]">
             <span className="text-[10px] text-zinc-400 font-medium block">Players</span>
             <span className="font-extrabold text-sm text-white">{storageInfo.playersCount}</span>
           </div>
-          <div className="glass-subpanel p-2 rounded-xl border border-white/10">
+          <div className="bg-[#0d0d12] p-2 rounded-xl border border-[#22222e]">
             <span className="text-[10px] text-zinc-400 font-medium block">Matches</span>
             <span className="font-extrabold text-sm text-white">{storageInfo.matchesCount}</span>
           </div>
-          <div className="glass-subpanel p-2 rounded-xl border border-white/10">
+          <div className="bg-[#0d0d12] p-2 rounded-xl border border-[#22222e]">
             <span className="text-[10px] text-zinc-400 font-medium block">Settlements</span>
             <span className="font-extrabold text-sm text-white">{storageInfo.settlementsCount}</span>
           </div>
@@ -254,7 +254,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
       </div>
 
       {/* WhatsApp Quick Share Card */}
-      <div className="glass-panel border border-white/15 rounded-2xl p-4 mb-4 shadow-xl">
+      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 mb-4 shadow-xl">
         <div className="flex items-start justify-between gap-3 mb-2.5">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/30 flex items-center justify-center">
@@ -272,10 +272,10 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
         <button
           type="button"
           onClick={handleCopyWhatsApp}
-          className={`glass-gloss w-full py-3 px-4 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 min-h-[44px] active:scale-98 ${
+          className={`w-full py-3 px-4 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 min-h-[44px] shadow-sm ${
             copiedWhatsApp
-              ? 'bg-gradient-to-r from-orange-500/90 to-amber-500/90 text-white font-extrabold'
-              : 'bg-white/[0.08] hover:bg-white/[0.14] border border-white/20 text-orange-300'
+              ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-extrabold'
+              : 'bg-[#181822] hover:bg-[#252534] border border-[#2a2a38] text-orange-400'
           }`}
         >
           {copiedWhatsApp ? (
@@ -293,7 +293,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
       </div>
 
       {/* Export & Backup Section */}
-      <div className="glass-panel border border-white/15 rounded-2xl p-4 mb-4 shadow-xl space-y-3">
+      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 mb-4 shadow-xl space-y-3">
         <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
           <Download className="w-4 h-4 text-orange-400" />
           <span>Export &amp; Notepad Backup</span>
@@ -304,9 +304,9 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
           <button
             type="button"
             onClick={handleDownloadNotepadTxt}
-            className="glass-gloss p-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] border border-white/15 text-left transition-all flex items-center gap-3 min-h-[48px] group active:scale-98"
+            className="p-3 rounded-xl bg-[#0d0d12] hover:bg-[#181822] border border-[#2a2a38] text-left transition-all flex items-center gap-3 min-h-[48px] group"
           >
-            <div className="w-8 h-8 rounded-lg bg-white/10 text-orange-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-[#181822] text-orange-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <FileText className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -323,9 +323,9 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
           <button
             type="button"
             onClick={handleDownloadRawJson}
-            className="glass-gloss p-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] border border-white/15 text-left transition-all flex items-center gap-3 min-h-[48px] group active:scale-98"
+            className="p-3 rounded-xl bg-[#0d0d12] hover:bg-[#181822] border border-[#2a2a38] text-left transition-all flex items-center gap-3 min-h-[48px] group"
           >
-            <div className="w-8 h-8 rounded-lg bg-white/10 text-sky-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-[#181822] text-sky-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <FileCode2 className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -340,11 +340,11 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
         </div>
 
         {/* Restore From File */}
-        <div className="pt-2 border-t border-white/10">
+        <div className="pt-2 border-t border-[#22222e]">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="glass-gloss w-full py-2.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/20 text-zinc-100 text-xs font-bold transition-all flex items-center justify-center gap-2 min-h-[44px] active:scale-98"
+            className="w-full py-2.5 px-3 rounded-xl bg-[#181822] hover:bg-[#252534] border border-[#2a2a38] text-zinc-200 text-xs font-bold transition-all flex items-center justify-center gap-2 min-h-[44px]"
           >
             <Upload className="w-4 h-4 text-orange-400" />
             <span>Restore from File (.txt or .json)</span>
@@ -353,7 +353,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
       </div>
 
       {/* Storage Cleaner & Reset Section */}
-      <div className="glass-panel border border-white/15 rounded-2xl p-4 shadow-xl space-y-2.5">
+      <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl p-4 shadow-xl space-y-2.5">
         <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
           <Trash2 className="w-4 h-4 text-orange-400" />
           <span>Space Cleaner &amp; Reset</span>
@@ -363,17 +363,17 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
         <button
           type="button"
           onClick={() => setShowCleanModal(true)}
-          className="glass-gloss w-full py-3 px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] border border-white/15 text-left transition-all flex items-center justify-between min-h-[44px] active:scale-98"
+          className="w-full py-3 px-3 rounded-xl bg-[#181822] hover:bg-[#20202c] border border-[#2a2a38] text-left transition-all flex items-center justify-between min-h-[44px]"
         >
           <div>
-            <span className="font-bold text-xs text-slate-100 block">
+            <span className="font-bold text-xs text-slate-200 block">
               Clear Settled History Only
             </span>
-            <span className="text-[10px] text-slate-300/80 block">
+            <span className="text-[10px] text-slate-400 block">
               Frees storage space while keeping active players &amp; unpaid debts intact
             </span>
           </div>
-          <RotateCcw className="w-4 h-4 text-slate-300 shrink-0 ml-2" />
+          <RotateCcw className="w-4 h-4 text-slate-400 shrink-0 ml-2" />
         </button>
 
         {/* Wipe & Fresh Season Button */}
@@ -383,31 +383,31 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
             cancelHoldReset();
             setShowResetModal(true);
           }}
-          className="glass-gloss w-full py-3 px-3 rounded-xl bg-red-600/20 hover:bg-red-600/35 border border-red-400/35 text-left transition-all flex items-center justify-between min-h-[44px] active:scale-98"
+          className="w-full py-3 px-3 rounded-xl bg-red-950/30 hover:bg-red-950/60 border border-red-500/30 text-left transition-all flex items-center justify-between min-h-[44px]"
         >
           <div>
-            <span className="font-bold text-xs text-red-200 block">
+            <span className="font-bold text-xs text-red-300 block">
               Clear All Data &amp; Fresh Season
             </span>
-            <span className="text-[10px] text-red-300/80 block">
+            <span className="text-[10px] text-red-400/80 block">
               Hold to confirm wipe of matches, debts, and reset to clean slate
             </span>
           </div>
-          <Trash2 className="w-4 h-4 text-red-300 shrink-0 ml-2" />
+          <Trash2 className="w-4 h-4 text-red-400 shrink-0 ml-2" />
         </button>
       </div>
 
       {/* Clean Settled History Modal */}
       {showCleanModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="glass-panel border border-white/20 rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
+          <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
             <div className="w-11 h-11 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center mb-3">
               <RotateCcw className="w-5 h-5" />
             </div>
             <h3 className="text-base font-extrabold text-white mb-1">
               Clear Settled History?
             </h3>
-            <p className="text-xs text-zinc-300 mb-4">
+            <p className="text-xs text-zinc-400 mb-4">
               This will remove historical settled match logs to reduce storage.
               <strong className="text-white block mt-1">
                 Your active players and unpaid Gatorade debts will be preserved 100%!
@@ -417,7 +417,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
               <button
                 type="button"
                 onClick={() => setShowCleanModal(false)}
-                className="glass-gloss flex-1 py-2.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-zinc-200 text-xs font-bold transition-all min-h-[44px]"
+                className="flex-1 py-2.5 px-3 rounded-xl border border-[#2a2a38] text-zinc-300 text-xs font-bold hover:bg-[#181822] transition-colors min-h-[44px]"
               >
                 Cancel
               </button>
@@ -427,7 +427,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
                   setShowCleanModal(false);
                   onClearSettledHistory();
                 }}
-                className="glass-gloss flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-black text-xs font-black transition-all min-h-[44px]"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-black transition-all min-h-[44px]"
               >
                 Clear History
               </button>
@@ -439,14 +439,14 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
       {/* Full Reset Modal (Hold to Confirm) */}
       {showResetModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="glass-panel border border-red-400/40 rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
-            <div className="w-11 h-11 rounded-xl bg-red-500/25 text-red-300 border border-red-400/40 flex items-center justify-center mb-3">
+          <div className="bg-[#121217] border border-red-500/40 rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
+            <div className="w-11 h-11 rounded-xl bg-red-500/20 text-red-400 border border-red-500/30 flex items-center justify-center mb-3">
               <AlertTriangle className="w-5 h-5" />
             </div>
             <h3 className="text-base font-extrabold text-white mb-1">
               Start Fresh Season (Full Wipe)?
             </h3>
-            <p className="text-xs text-zinc-300 mb-4">
+            <p className="text-xs text-zinc-400 mb-4">
               This permanently deletes all old matches, debts, settlements, and custom players to start a clean fresh season.
             </p>
 
@@ -475,10 +475,10 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
                     cancelHoldReset();
                   }
                 }}
-                className={`glass-gloss w-full py-3.5 px-4 rounded-xl border text-xs font-black tracking-wide transition-all min-h-[50px] select-none cursor-pointer relative overflow-hidden ${
+                className={`w-full py-3.5 px-4 rounded-xl border text-xs font-black tracking-wide transition-all min-h-[50px] select-none cursor-pointer relative overflow-hidden ${
                   isHoldingReset
-                    ? 'bg-red-950/80 border-red-400 text-white scale-[0.98]'
-                    : 'bg-gradient-to-r from-red-600/80 to-rose-600/80 hover:brightness-110 border-red-400/60 text-white'
+                    ? 'bg-red-950 border-red-400 text-white scale-[0.98]'
+                    : 'bg-red-600 hover:bg-red-500 border-red-500 text-white'
                 }`}
               >
                 {/* Live Hold Progress Fill */}
@@ -486,7 +486,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
                   className="absolute inset-y-0 left-0 bg-gradient-to-r from-red-500 via-rose-500 to-amber-400 transition-none pointer-events-none"
                   style={{ width: `${holdProgress}%` }}
                 />
-                <span className="relative z-10 flex items-center justify-center gap-2 drop-shadow">
+                <span className="relative z-10 flex items-center justify-center gap-2">
                   <Trash2 className="w-4 h-4" />
                   <span>
                     {isHoldingReset
@@ -506,7 +506,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
                 cancelHoldReset();
                 setShowResetModal(false);
               }}
-              className="glass-gloss w-full py-2.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-zinc-200 text-xs font-bold transition-all min-h-[44px]"
+              className="w-full py-2.5 px-3 rounded-xl border border-[#2a2a38] text-zinc-300 text-xs font-bold hover:bg-[#181822] transition-colors min-h-[44px]"
             >
               Cancel
             </button>
@@ -517,17 +517,17 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
       {/* Restore Preview Modal */}
       {pendingRestore && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="glass-panel border border-orange-400/40 rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
+          <div className="bg-[#121217] border border-orange-500/40 rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
             <div className="w-11 h-11 rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/30 flex items-center justify-center mb-3">
               <Upload className="w-5 h-5" />
             </div>
             <h3 className="text-base font-extrabold text-white mb-1">
               Restore Backup Data?
             </h3>
-            <p className="text-xs text-zinc-300 mb-3">
+            <p className="text-xs text-zinc-400 mb-3">
               Found valid backup file. Restoring will replace current state:
             </p>
-            <div className="glass-subpanel border border-white/10 rounded-xl p-3 mb-4 space-y-1 text-xs">
+            <div className="bg-[#0d0d12] border border-[#2a2a38] rounded-xl p-3 mb-4 space-y-1 text-xs">
               <div className="flex justify-between text-zinc-300">
                 <span>Players:</span>
                 <span className="font-bold text-white">{pendingRestore.players.length}</span>
@@ -545,14 +545,14 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
               <button
                 type="button"
                 onClick={() => setPendingRestore(null)}
-                className="glass-gloss flex-1 py-2.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-zinc-200 text-xs font-bold transition-all min-h-[44px]"
+                className="flex-1 py-2.5 px-3 rounded-xl border border-[#2a2a38] text-zinc-300 text-xs font-bold hover:bg-[#181822] transition-colors min-h-[44px]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={confirmRestore}
-                className="glass-gloss flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white text-xs font-black shadow-orange-glow transition-all min-h-[44px]"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white text-xs font-black shadow-orange-glow transition-all min-h-[44px]"
               >
                 Restore Now
               </button>

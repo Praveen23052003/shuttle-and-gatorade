@@ -27,6 +27,12 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
   const [newPlayerName, setNewPlayerName] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
 
+  // Only show active (non-archived) players on Standings
+  const visibleStats = playerStats.filter((stat) => {
+    const playerObj = players.find((p) => p.id === stat.playerId);
+    return !playerObj?.archived;
+  });
+
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const name = newPlayerName.trim();
@@ -54,7 +60,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
           <h1 className="text-xl font-extrabold text-white tracking-tight flex items-center gap-2">
             <span>Standings &amp; Rankings</span>
           </h1>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-slate-400">
             Ranked by Gatorade stakes won • Net balances &amp; win rates
           </p>
         </div>
@@ -65,7 +71,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
             setAddError(null);
             setShowAddModal(true);
           }}
-          className="glass-gloss flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-500/90 to-amber-500/90 hover:brightness-110 text-white font-black text-xs shadow-orange-glow transition-all active:scale-95 min-h-[44px]"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white font-black text-xs shadow-orange-glow transition-all active:scale-95 min-h-[44px]"
         >
           <UserPlus className="w-4 h-4 stroke-[2.5]" />
           <span>Add Player</span>
@@ -74,16 +80,16 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
 
       {/* STATS CARDS */}
       <div className="space-y-3">
-        {playerStats.map((stat, idx) => {
+        {visibleStats.map((stat, idx) => {
           const isPositive = stat.netBalance > 0;
           const isNegative = stat.netBalance < 0;
-          const playerObj = players.find((p) => p.id === stat.playerId);
           const canArchive = stat.toGive === 0 && stat.toReceive === 0 && stat.netBalance === 0;
+          const activePlayersCount = players.filter((p) => !p.archived).length;
 
           return (
             <div
               key={stat.playerId}
-              className="glass-panel border border-white/15 hover:border-white/25 rounded-2xl p-4 shadow-xl transition-all"
+              className="bg-[#121217] border border-[#2a2a38] hover:border-[#38384d] rounded-2xl p-4 shadow-xl transition-all"
             >
               {/* Header: Rank + Name + Won Stakes & Net Badges */}
               <div className="flex items-start justify-between mb-2 gap-2">
@@ -97,7 +103,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
                         ? 'bg-gradient-to-br from-slate-100 via-cyan-100 to-slate-400 text-black shadow-cyan-glow border border-cyan-200'
                         : idx === 2
                         ? 'bg-gradient-to-br from-amber-600 via-orange-600 to-amber-700 text-white shadow-orange-glow border border-amber-500'
-                        : 'glass-subpanel text-zinc-300 border border-white/15'
+                        : 'bg-[#181822] text-zinc-400 border border-[#2a2a38]'
                     }`}
                   >
                     {idx === 0 ? '👑 1' : idx === 1 ? '2' : idx === 2 ? '3' : `${idx + 1}`}
@@ -108,13 +114,8 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
                       <span className="font-extrabold text-white text-base">
                         {stat.name}
                       </span>
-                      {playerObj?.archived && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-white/10 text-zinc-300 border border-white/15">
-                          Archived
-                        </span>
-                      )}
                     </div>
-                    <span className="text-[11px] font-bold text-amber-300/90">
+                    <span className="text-[11px] font-bold text-amber-400">
                       Won Stakes: {stat.gatoradesWon} 🍾
                     </span>
                   </div>
@@ -122,12 +123,12 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
 
                 {/* Net Gatorades badge */}
                 <div
-                  className={`px-3 py-1 rounded-full text-xs font-black flex items-center gap-1 border shrink-0 backdrop-blur-md ${
+                  className={`px-3 py-1 rounded-full text-xs font-black flex items-center gap-1 border shrink-0 ${
                     isPositive
-                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300 shadow-emerald-glow'
+                      ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-400 shadow-emerald-glow'
                       : isNegative
-                      ? 'bg-rose-500/20 border-rose-400/50 text-rose-300 shadow-rose-glow'
-                      : 'bg-white/10 border-white/15 text-zinc-300'
+                      ? 'bg-rose-500/15 border-rose-500/50 text-rose-400 shadow-rose-glow'
+                      : 'bg-[#181822] border-[#2a2a38] text-zinc-400'
                   }`}
                 >
                   <span>
@@ -138,13 +139,13 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
               </div>
 
               {/* Performance Metrics Grid */}
-              <div className="grid grid-cols-5 gap-1.5 glass-subpanel p-2 rounded-xl border border-white/10 text-center text-xs mt-3">
+              <div className="grid grid-cols-5 gap-1.5 bg-[#0d0d12] p-2 rounded-xl border border-[#20202c] text-center text-xs mt-3">
                 {/* Stakes Won */}
                 <div>
                   <span className="text-[10px] text-zinc-400 font-medium flex items-center justify-center gap-0.5">
                     🍾 Won
                   </span>
-                  <span className="font-black text-xs text-amber-300">
+                  <span className="font-black text-xs text-amber-400">
                     {stat.gatoradesWon} 🍾
                   </span>
                 </div>
@@ -195,12 +196,12 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
               </div>
 
               {/* Archive option if 0 debts and user wants to manage */}
-              {canArchive && !playerObj?.archived && players.length > 4 && (
-                <div className="mt-2 pt-2 border-t border-white/10 flex justify-end">
+              {canArchive && activePlayersCount > 4 && (
+                <div className="mt-2 pt-2 border-t border-[#22222e] flex justify-end">
                   <button
                     type="button"
                     onClick={() => onArchivePlayer(stat.playerId)}
-                    className="glass-gloss text-[11px] text-zinc-300 hover:text-red-300 flex items-center gap-1 transition-all py-1 px-2.5 rounded-lg bg-white/[0.06] hover:bg-red-500/20 border border-white/10"
+                    className="text-[11px] text-zinc-400 hover:text-red-400 flex items-center gap-1 transition-colors py-1 px-2 rounded-lg hover:bg-[#181822]"
                     title="Archive player (zero pending debts)"
                   >
                     <Archive className="w-3.5 h-3.5" />
@@ -216,12 +217,12 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
       {/* Add Player Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="glass-panel border border-white/20 rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
+          <div className="bg-[#121217] border border-[#2a2a38] rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
             <h3 className="text-base font-extrabold text-white mb-1 flex items-center gap-2">
               <UserPlus className="w-5 h-5 text-orange-400" />
               <span>Add New Player</span>
             </h3>
-            <p className="text-xs text-zinc-300 mb-4">
+            <p className="text-xs text-zinc-400 mb-4">
               Enter the player's name to add them to the roster.
             </p>
 
@@ -243,7 +244,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
                     setAddError(null);
                   }}
                   placeholder="e.g. Ramesh"
-                  className="w-full glass-subpanel border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500 min-h-[44px]"
+                  className="w-full bg-[#0d0d12] border border-[#2a2a38] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-orange-500 min-h-[44px]"
                 />
               </div>
 
@@ -251,13 +252,13 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="glass-gloss flex-1 py-2.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-zinc-200 font-semibold text-xs transition-all min-h-[44px]"
+                  className="flex-1 py-2.5 px-3 rounded-xl border border-[#2a2a38] text-zinc-300 font-semibold text-xs hover:bg-[#181822] transition-colors min-h-[44px]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="glass-gloss flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-orange-500/90 to-amber-500/90 hover:brightness-110 text-white font-black text-xs shadow-orange-glow transition-all min-h-[44px]"
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white font-black text-xs shadow-orange-glow transition-all min-h-[44px]"
                 >
                   Add to Roster
                 </button>

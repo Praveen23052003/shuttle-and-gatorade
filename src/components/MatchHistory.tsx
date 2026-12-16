@@ -60,7 +60,7 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
           <button
             type="button"
             onClick={() => setShowUndoConfirm(true)}
-            className="glass-gloss flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-amber-300 hover:text-amber-200 text-xs font-bold transition-all min-h-[44px] active:scale-95"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#181822] hover:bg-[#20202c] border border-[#2a2a38] text-amber-400 hover:text-amber-300 text-xs font-bold transition-all min-h-[44px] active:scale-95"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Undo Last Match</span>
@@ -184,8 +184,8 @@ export const MatchHistory: React.FC<MatchHistoryProps> = ({
                 key={match.id}
                 className={`rounded-2xl p-4 shadow-xl border transition-all ${
                   customBetMatch
-                    ? 'backdrop-blur-xl bg-gradient-to-br from-purple-950/55 via-[#151221]/75 to-indigo-950/45 border-purple-400/60 shadow-[0_0_24px_rgba(168,85,247,0.22)]'
-                    : 'glass-panel border-white/15'
+                    ? 'bg-gradient-to-br from-purple-950/40 via-[#151221] to-indigo-950/30 border-purple-500/60 shadow-[0_0_24px_rgba(168,85,247,0.22)]'
+                    : 'bg-[#121217] border-[#2a2a38]'
                 }`}
               >
                 {/* Top header row */}
