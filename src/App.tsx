@@ -465,7 +465,7 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#060609] text-zinc-100 flex flex-col font-sans selection:bg-orange-500 selection:text-white relative overflow-x-hidden">
-      {/* Looping Video Background */}
+      {/* Looping Full-Quality Video Background */}
       <video
         autoPlay
         loop
@@ -473,12 +473,13 @@ export function App() {
         playsInline
         preload="auto"
         aria-hidden="true"
-        className="fixed inset-0 w-full h-full object-cover pointer-events-none z-0 opacity-75"
+        className="fixed inset-0 w-screen h-[100dvh] min-w-full min-h-full object-cover object-center pointer-events-none z-0 opacity-100 transform-gpu contrast-[1.04] saturate-[1.06]"
+        style={{ imageRendering: 'auto' }}
       >
         <source src="/background.mp4" type="video/mp4" />
       </video>
-      {/* Contrast Scrim Over Video */}
-      <div className="fixed inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/70 pointer-events-none z-0" />
+      {/* Light Edge Scrim to Keep Full Video Crispness While Preserving UI Contrast */}
+      <div className="fixed inset-0 bg-gradient-to-b from-black/25 via-black/15 to-black/35 pointer-events-none z-0" />
 
       {/* Dynamic Ambient Background Glows */}
       <div className="fixed -top-32 -left-32 w-96 h-96 rounded-full bg-cyan-500/[0.08] blur-[120px] pointer-events-none z-0" />
