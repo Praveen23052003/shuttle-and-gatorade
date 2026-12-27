@@ -9,10 +9,10 @@ interface SettleModalProps {
 }
 
 export const SettleModal: React.FC<SettleModalProps> = ({ debt, onClose, onConfirm }) => {
-  if (!debt) return null;
-
-  const [settleAmount, setSettleAmount] = useState<number>(debt.amount);
+  const [settleAmount, setSettleAmount] = useState<number>(debt?.amount ?? 1);
   const [note, setNote] = useState<string>('');
+
+  if (!debt) return null;
 
   const handleSettle = (amountToSettle: number) => {
     if (amountToSettle <= 0) return;

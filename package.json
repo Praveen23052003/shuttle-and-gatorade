@@ -12,6 +12,7 @@
   "dependencies": {
     "autoprefixer": "^10.7.0",
     "canvas-confetti": "^1.9.4",
+    "firebase": "^13.5.1",
     "lucide-react": "^1.81.0",
     "postcss": "^8.5.33",
     "react": "^19.3.1",

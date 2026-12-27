@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   Shuffle, 
   Trophy, 
   History as HistoryIcon, 
   Database, 
   Swords, 
-  Wine 
+  Wine,
+  Check,
+  X
 } from 'lucide-react';
 
 export type TabType = 'match' | 'shuffler' | 'board' | 'history' | 'backup';
@@ -16,6 +18,9 @@ interface NavbarProps {
   pendingDebtsCount?: number;
   totalDebtsAmount: number;
   onOpenDebts?: () => void;
+  isSynced: boolean;
+  roomId: string;
+  onChangeRoomId: (roomId: string) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -23,7 +28,21 @@ export const Navbar: React.FC<NavbarProps> = ({
   setActiveTab,
   totalDebtsAmount,
   onOpenDebts,
+  isSynced,
+  roomId,
+  onChangeRoomId,
 }) => {
+  const [editingRoom, setEditingRoom] = useState(false);
+  const [roomInput, setRoomInput] = useState(roomId);
+
+  const handleRoomSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = roomInput.trim();
+    if (trimmed) {
+      onChangeRoomId(trimmed);
+    }
+    setEditingRoom(false);
+  };
   const navItems: { id: TabType; label: string; icon: React.ReactNode; badge?: number }[] = [
     {
       id: 'match',
@@ -81,8 +100,95 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </div>
 
-          {/* Quick Stats Pill */}
-          <div className="flex items-center gap-2">
+          {/* Quick Stats Pill, Sync Status & Room Switcher */}
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+            {/* Live Firebase Sync Pill */}
+            <div
+              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold transition-all ${
+                isSynced
+                  ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
+                  : 'bg-amber-500/10 border-amber-500/35 text-amber-300'
+              }`}
+              title={
+                isSynced
+                  ? `Connected to Firebase Realtime DB (rooms/${roomId})`
+                  : 'Offline — changes cached locally and will sync automatically on reconnect'
+              }
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isSynced
+                    ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)] animate-pulse'
+                    : 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.7)]'
+                }`}
+              />
+              <span>{isSynced ? 'Live Synced' : 'Offline (Local Cache)'}</span>
+            </div>
+
+            {/* Compact mobile dot-only indicator */}
+            <div
+              className={`sm:hidden inline-flex items-center gap-1 px-2 py-1 rounded-full border text-[10px] font-bold ${
+                isSynced
+                  ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
+                  : 'bg-amber-500/10 border-amber-500/35 text-amber-300'
+              }`}
+              title={isSynced ? 'Live Synced' : 'Offline (Local Cache)'}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isSynced ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                }`}
+              />
+              <span>{isSynced ? 'Live' : 'Offline'}</span>
+            </div>
+
+            {/* Room / Court ID Pill */}
+            {editingRoom ? (
+              <form onSubmit={handleRoomSubmit} className="inline-flex items-center gap-1">
+                <input
+                  type="text"
+                  autoFocus
+                  maxLength={16}
+                  value={roomInput}
+                  onChange={(e) => setRoomInput(e.target.value)}
+                  placeholder="court-1"
+                  aria-label="Room or Court ID"
+                  className="w-20 bg-[#12121a] border border-sky-400/60 rounded-lg px-2 py-1 text-[11px] font-mono font-bold text-white focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  aria-label="Save Room ID"
+                  className="p-1 rounded-lg bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 border border-sky-400/40"
+                >
+                  <Check className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRoomInput(roomId);
+                    setEditingRoom(false);
+                  }}
+                  aria-label="Cancel Room ID edit"
+                  className="p-1 rounded-lg bg-white/5 text-zinc-400 hover:text-white border border-white/10"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setRoomInput(roomId);
+                  setEditingRoom(true);
+                }}
+                title="Switch Room / Court ID for live multi-phone sync"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#181822] hover:bg-[#222230] border border-[#2a2a38] text-[10px] font-mono font-bold text-sky-300 transition-colors"
+              >
+                <span className="text-zinc-500">#</span>
+                <span>{roomId}</span>
+              </button>
+            )}
+
             <button
               onClick={() => (onOpenDebts ? onOpenDebts() : setActiveTab('board'))}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition-all ${

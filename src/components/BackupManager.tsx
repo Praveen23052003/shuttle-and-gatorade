@@ -17,28 +17,35 @@ import {
   AlertTriangle,
   FileCode2,
   Check,
+  CloudOff,
 } from 'lucide-react';
 
 const HOLD_RESET_DURATION_MS = 1500;
 
 interface BackupManagerProps {
   state: AppState;
+  roomId: string;
   onRestoreState: (restored: AppState) => void;
   onClearSettledHistory: () => void;
   onResetAllData: () => void;
+  onClearCloudMatches: () => Promise<void> | void;
   onShowToast: (message: string, type: 'success' | 'error' | 'info') => void;
 }
 
 export const BackupManager: React.FC<BackupManagerProps> = ({
   state,
+  roomId,
   onRestoreState,
   onClearSettledHistory,
   onResetAllData,
+  onClearCloudMatches,
   onShowToast,
 }) => {
   const [copiedWhatsApp, setCopiedWhatsApp] = useState(false);
   const [showCleanModal, setShowCleanModal] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
+  const [cloudClearStep, setCloudClearStep] = useState<0 | 1 | 2>(0);
+  const [isClearingCloud, setIsClearingCloud] = useState(false);
   const [holdProgress, setHoldProgress] = useState(0);
   const [isHoldingReset, setIsHoldingReset] = useState(false);
   const [pendingRestore, setPendingRestore] = useState<AppState | null>(null);
@@ -340,7 +347,7 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
         </div>
 
         {/* Restore From File */}
-        <div className="pt-2 border-t border-[#22222e]">
+        <div className="pt-2 border-t border-[#22222e] space-y-2">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
@@ -348,6 +355,16 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
           >
             <Upload className="w-4 h-4 text-orange-400" />
             <span>Restore from File (.txt or .json)</span>
+          </button>
+
+          {/* Clear Cloud Matches Button */}
+          <button
+            type="button"
+            onClick={() => setCloudClearStep(1)}
+            className="w-full py-2.5 px-3 rounded-xl bg-rose-950/35 hover:bg-rose-950/60 border border-rose-500/35 text-rose-200 text-xs font-bold transition-all flex items-center justify-center gap-2 min-h-[44px]"
+          >
+            <CloudOff className="w-4 h-4 text-rose-400" />
+            <span>Clear Cloud Matches (Room #{roomId})</span>
           </button>
         </div>
       </div>
@@ -396,6 +413,93 @@ export const BackupManager: React.FC<BackupManagerProps> = ({
           <Trash2 className="w-4 h-4 text-red-400 shrink-0 ml-2" />
         </button>
       </div>
+
+      {/* 2-Step Clear Cloud Matches Confirmation Modal */}
+      {cloudClearStep > 0 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[#121217] border border-rose-500/40 rounded-2xl w-full max-w-sm p-5 shadow-2xl relative">
+            <div className="w-11 h-11 rounded-xl bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center mb-3">
+              <CloudOff className="w-5 h-5" />
+            </div>
+
+            {cloudClearStep === 1 ? (
+              <>
+                <h3 className="text-base font-extrabold text-white mb-1">
+                  Are you sure? Export backup first?
+                </h3>
+                <p className="text-xs text-zinc-400 mb-4">
+                  This will wipe live match history &amp; settlements from Firebase room{' '}
+                  <span className="font-mono text-sky-300 font-bold">#{roomId}</span>{' '}
+                  and local storage, while keeping your player roster intact.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadNotepadTxt}
+                  className="w-full mb-3 py-2.5 px-3 rounded-xl bg-[#181822] hover:bg-[#252534] border border-orange-500/35 text-orange-300 text-xs font-bold transition-all flex items-center justify-center gap-2 min-h-[42px]"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>Export Backup First (.txt)</span>
+                </button>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCloudClearStep(0)}
+                    className="flex-1 py-2.5 px-3 rounded-xl border border-[#2a2a38] text-zinc-300 text-xs font-bold hover:bg-[#181822] transition-colors min-h-[44px]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCloudClearStep(2)}
+                    className="flex-1 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black transition-all min-h-[44px]"
+                  >
+                    Yes, Continue
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h3 className="text-base font-extrabold text-white mb-1">
+                  Confirm Cloud &amp; Match Wipe
+                </h3>
+                <p className="text-xs text-zinc-400 mb-4">
+                  Step 2 of 2: Remove{' '}
+                  <span className="font-mono text-rose-300">rooms/{roomId}</span>{' '}
+                  from Firebase Realtime Database and clear local matches? Player roster presets stay intact.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={isClearingCloud}
+                    onClick={() => setCloudClearStep(0)}
+                    className="flex-1 py-2.5 px-3 rounded-xl border border-[#2a2a38] text-zinc-300 text-xs font-bold hover:bg-[#181822] transition-colors min-h-[44px]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isClearingCloud}
+                    onClick={async () => {
+                      setIsClearingCloud(true);
+                      try {
+                        await onClearCloudMatches();
+                      } finally {
+                        setIsClearingCloud(false);
+                        setCloudClearStep(0);
+                      }
+                    }}
+                    className="flex-1 py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black transition-all min-h-[44px] disabled:opacity-50"
+                  >
+                    {isClearingCloud ? 'Clearing...' : 'Clear Cloud Matches'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Clean Settled History Modal */}
       {showCleanModal && (

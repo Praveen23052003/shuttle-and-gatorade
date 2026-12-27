@@ -1,4 +1,20 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { onValue, ref, remove, set } from 'firebase/database';
+import { database, isFirebaseConfigured } from './firebase';
+import {
+  computeLiveStateHash,
+  hydrateLivePayload,
+  INITIAL_MATCH_DRAFT,
+  INITIAL_SHUFFLER_STATE,
+  loadLocalMatchDraft,
+  loadLocalShufflerState,
+  loadRoomId,
+  sanitizeForFirebase,
+  sanitizeRoomId,
+  saveLocalMatchDraft,
+  saveLocalShufflerState,
+  saveRoomId,
+} from './utils/firebaseSync';
 import type {
   AppState,
   BetMode,
@@ -59,6 +75,20 @@ function clearPlayerFromCourtSlots(slots: CourtSlots | undefined, playerId: stri
 }
 
 export function App() {
+  const clientIdRef = useRef<string>(
+    `client_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+  );
+  const isRemoteUpdateRef = useRef<boolean>(false);
+  const lastSyncedHashRef = useRef<string>('');
+  const pendingLocalSyncRef = useRef<boolean>(false);
+  const suppressAutoSeedRef = useRef<boolean>(false);
+  const hasSyncedSnapshotRef = useRef<boolean>(false);
+  const isInitialMountRef = useRef<boolean>(true);
+
+  const isConnectedRef = useRef<boolean>(false);
+  const [roomId, setRoomId] = useState<string>(() => loadRoomId());
+  const [isFirebaseConnected, setIsFirebaseConnected] = useState<boolean>(false);
+
   const [state, setState] = useState<AppState>(() => {
     const loaded = loadAppState();
     if (!loaded.selectedSessionPlayerIds || loaded.selectedSessionPlayerIds.length === 0) {
@@ -70,30 +100,11 @@ export function App() {
     return loaded;
   });
 
-  // Lifted Play page draft state (persists across tab switches; winner starts unselected)
-  const [matchDraft, setMatchDraft] = useState<MatchDraftState>({
-    useIndividualStakes: false,
-    baseStake: 1,
-    slot1Stake: 1,
-    slot2Stake: 1,
-    mode: 'strict_slots',
-    winner: null,
-    scoreA: '',
-    scoreB: '',
-    notes: '',
-    sideBets: [],
-  });
+  // Lifted Play page draft state (persists across tab switches and syncs live scores via Firebase)
+  const [matchDraft, setMatchDraft] = useState<MatchDraftState>(() => loadLocalMatchDraft());
 
-  // Lifted Shuffler state (persists across tab switches; completely isolated from Play page courtSlots)
-  const [shufflerState, setShufflerState] = useState<ShufflerState>({
-    shuffledMatches: [],
-    restingPlayer: null,
-    soloTeam: null,
-    shuffleCount: 0,
-    lastPairKeys: [],
-    lastMatchupKeys: [],
-    recentBenchIds: [],
-  });
+  // Lifted Shuffler state (persists across tab switches and syncs team shuffles via Firebase)
+  const [shufflerState, setShufflerState] = useState<ShufflerState>(() => loadLocalShufflerState());
 
   const [activeTab, setActiveTab] = useState<TabType>('match');
   const [selectedDebtForSettle, setSelectedDebtForSettle] = useState<PairwiseDebt | null>(null);
@@ -102,10 +113,200 @@ export function App() {
   const [showCustomBetModal, setShowCustomBetModal] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Keep localStorage synced whenever state changes
+  const stateRef = useRef(state);
+  const matchDraftRef = useRef(matchDraft);
+  const shufflerStateRef = useRef(shufflerState);
+  stateRef.current = state;
+  matchDraftRef.current = matchDraft;
+  shufflerStateRef.current = shufflerState;
+
+  const pushToFirebase = useCallback(
+    (
+      nextRoomId: string,
+      nextAppState: AppState,
+      nextDraft: MatchDraftState,
+      nextShuffler: ShufflerState
+    ) => {
+      if (!database || !isFirebaseConfigured) return;
+      const roomStateRef = ref(database, `rooms/${nextRoomId}/state`);
+      const payload = sanitizeForFirebase({
+        appState: nextAppState,
+        matchDraft: nextDraft,
+        shufflerState: nextShuffler,
+        updatedAt: Date.now(),
+        clientId: clientIdRef.current,
+      });
+
+      set(roomStateRef, payload).catch((err) => {
+        console.error('Firebase set() failed, keeping local cache:', err);
+        pendingLocalSyncRef.current = true;
+      });
+    },
+    []
+  );
+
+  // Monitor Firebase connection status (.info/connected) & flush offline queue on reconnect
+  useEffect(() => {
+    if (!database || !isFirebaseConfigured) {
+      isConnectedRef.current = false;
+      return;
+    }
+
+    const connectedRef = ref(database, '.info/connected');
+    const unsubscribe = onValue(connectedRef, (snap) => {
+      const connected = Boolean(snap.val());
+      isConnectedRef.current = connected;
+      setIsFirebaseConnected(connected);
+
+      if (connected && pendingLocalSyncRef.current && hasSyncedSnapshotRef.current) {
+        pendingLocalSyncRef.current = false;
+        const hash = computeLiveStateHash(
+          stateRef.current,
+          matchDraftRef.current,
+          shufflerStateRef.current
+        );
+        lastSyncedHashRef.current = hash;
+        pushToFirebase(
+          roomId,
+          stateRef.current,
+          matchDraftRef.current,
+          shufflerStateRef.current
+        );
+      }
+    });
+
+    return () => unsubscribe();
+  }, [roomId, pushToFirebase]);
+
+  // Subscribe to live room state from Firebase Realtime Database
+  useEffect(() => {
+    if (!database || !isFirebaseConfigured) return;
+
+    hasSyncedSnapshotRef.current = false;
+    const roomStateRef = ref(database, `rooms/${roomId}/state`);
+    const unsubscribe = onValue(
+      roomStateRef,
+      (snapshot) => {
+        const rawVal = snapshot.val();
+        if (rawVal === null || rawVal === undefined) {
+          if (suppressAutoSeedRef.current) {
+            suppressAutoSeedRef.current = false;
+            hasSyncedSnapshotRef.current = false;
+            return;
+          }
+
+          // If this room previously had live data, another device called remove() to wipe matches
+          if (hasSyncedSnapshotRef.current) {
+            hasSyncedSnapshotRef.current = false;
+            const wipedState: AppState = {
+              ...stateRef.current,
+              version: 1,
+              matches: [],
+              settlements: [],
+            };
+            const resetDraft: MatchDraftState = { ...INITIAL_MATCH_DRAFT };
+            const resetShuffler: ShufflerState = { ...INITIAL_SHUFFLER_STATE };
+            lastSyncedHashRef.current = computeLiveStateHash(
+              wipedState,
+              resetDraft,
+              resetShuffler
+            );
+            isRemoteUpdateRef.current = true;
+            saveAppState(wipedState);
+            saveLocalMatchDraft(resetDraft);
+            saveLocalShufflerState(resetShuffler);
+            setState(wipedState);
+            setMatchDraft(resetDraft);
+            setShufflerState(resetShuffler);
+            return;
+          }
+
+          // Brand new room on initial load: seed it with current local state
+          hasSyncedSnapshotRef.current = true;
+          const initialHash = computeLiveStateHash(
+            stateRef.current,
+            matchDraftRef.current,
+            shufflerStateRef.current
+          );
+          lastSyncedHashRef.current = initialHash;
+          pushToFirebase(
+            roomId,
+            stateRef.current,
+            matchDraftRef.current,
+            shufflerStateRef.current
+          );
+          return;
+        }
+
+        hasSyncedSnapshotRef.current = true;
+        const hydrated = hydrateLivePayload(rawVal);
+        if (!hydrated) return;
+
+        // Ignore echoes from this exact tab or identical state snapshots
+        const incomingHash = computeLiveStateHash(
+          hydrated.appState,
+          hydrated.matchDraft,
+          hydrated.shufflerState
+        );
+        if (
+          hydrated.clientId === clientIdRef.current ||
+          incomingHash === lastSyncedHashRef.current
+        ) {
+          return;
+        }
+
+        lastSyncedHashRef.current = incomingHash;
+        isRemoteUpdateRef.current = true;
+
+        saveAppState(hydrated.appState);
+        saveLocalMatchDraft(hydrated.matchDraft);
+        saveLocalShufflerState(hydrated.shufflerState);
+
+        setState(hydrated.appState);
+        setMatchDraft(hydrated.matchDraft);
+        setShufflerState(hydrated.shufflerState);
+      },
+      (error) => {
+        console.error('Firebase onValue listener error:', error);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [roomId, pushToFirebase]);
+
+  // Keep localStorage mirrored & push local updates to Firebase (skipping initial mount, remote echoes & pre-sync state)
   useEffect(() => {
     saveAppState(state);
-  }, [state]);
+    saveLocalMatchDraft(matchDraft);
+    saveLocalShufflerState(shufflerState);
+
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false;
+      return;
+    }
+
+    if (isRemoteUpdateRef.current) {
+      isRemoteUpdateRef.current = false;
+      return;
+    }
+
+    const nextHash = computeLiveStateHash(state, matchDraft, shufflerState);
+    if (nextHash === lastSyncedHashRef.current) {
+      return;
+    }
+
+    if (isFirebaseConfigured && !hasSyncedSnapshotRef.current) {
+      // Wait for the initial cloud snapshot before pushing so we never overwrite a live room
+      pendingLocalSyncRef.current = true;
+      return;
+    }
+
+    lastSyncedHashRef.current = nextHash;
+    if (!isConnectedRef.current) {
+      pendingLocalSyncRef.current = true;
+    }
+    pushToFirebase(roomId, state, matchDraft, shufflerState);
+  }, [state, matchDraft, shufflerState, roomId, pushToFirebase]);
 
   const courtSlots: CourtSlots = state.courtSlots || { a1: '', a2: '', b1: '', b2: '' };
 
@@ -463,6 +664,53 @@ export function App() {
     saveAppState(withCourtSlots);
   };
 
+  const handleChangeRoomId = (nextRaw: string) => {
+    const nextRoom = sanitizeRoomId(nextRaw);
+    if (nextRoom === roomId) return;
+    hasSyncedSnapshotRef.current = false;
+    lastSyncedHashRef.current = '';
+    pendingLocalSyncRef.current = false;
+    saveRoomId(nextRoom);
+    setRoomId(nextRoom);
+    addToast(`Switched live room to #${nextRoom} 🔄`, 'info');
+  };
+
+  const handleClearCloudMatches = async () => {
+    const cleanState: AppState = {
+      ...state,
+      version: 1,
+      matches: [],
+      settlements: [],
+    };
+    const cleanDraft: MatchDraftState = { ...INITIAL_MATCH_DRAFT };
+    const cleanShuffler: ShufflerState = { ...INITIAL_SHUFFLER_STATE };
+
+    suppressAutoSeedRef.current = true;
+    lastSyncedHashRef.current = computeLiveStateHash(
+      cleanState,
+      cleanDraft,
+      cleanShuffler
+    );
+
+    if (database && isFirebaseConfigured) {
+      try {
+        await remove(ref(database, `rooms/${roomId}`));
+      } catch (err) {
+        console.error('Failed to remove Firebase room node:', err);
+        addToast('Cloud clear failed (offline?), cleared local matches only.', 'error');
+      }
+    }
+
+    saveAppState(cleanState);
+    saveLocalMatchDraft(cleanDraft);
+    saveLocalShufflerState(cleanShuffler);
+    setState(cleanState);
+    setMatchDraft(cleanDraft);
+    setShufflerState(cleanShuffler);
+
+    addToast(`Cleared cloud room #${roomId} & local match history! Roster kept intact. 🧹`, 'success');
+  };
+
   return (
     <div className="min-h-screen bg-[#060609] text-zinc-100 flex flex-col font-sans selection:bg-orange-500 selection:text-white relative overflow-x-hidden">
       {/* Looping Full-Quality Video Background */}
@@ -499,6 +747,9 @@ export function App() {
         pendingDebtsCount={netDebts.length}
         totalDebtsAmount={totalDebtsAmount}
         onOpenDebts={() => setShowDebtsModal(true)}
+        isSynced={isFirebaseConnected}
+        roomId={roomId}
+        onChangeRoomId={handleChangeRoomId}
       />
 
       {/* Main Content Area */}
@@ -557,20 +808,25 @@ export function App() {
         {activeTab === 'backup' && (
           <BackupManager
             state={state}
+            roomId={roomId}
             onRestoreState={handleRestoreState}
             onClearSettledHistory={handleClearSettledHistory}
             onResetAllData={handleResetAllData}
+            onClearCloudMatches={handleClearCloudMatches}
             onShowToast={addToast}
           />
         )}
       </main>
 
       {/* Settle Modal */}
-      <SettleModal
-        debt={selectedDebtForSettle}
-        onClose={() => setSelectedDebtForSettle(null)}
-        onConfirm={handleConfirmSettle}
-      />
+      {selectedDebtForSettle && (
+        <SettleModal
+          key={`${selectedDebtForSettle.debtorId}-${selectedDebtForSettle.creditorId}-${selectedDebtForSettle.amount}`}
+          debt={selectedDebtForSettle}
+          onClose={() => setSelectedDebtForSettle(null)}
+          onConfirm={handleConfirmSettle}
+        />
+      )}
 
       {/* Custom Raised Bet Modal */}
       {showCustomBetModal && (
