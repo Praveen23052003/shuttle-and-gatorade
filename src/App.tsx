@@ -782,7 +782,6 @@ export function App() {
         {activeTab === 'shuffler' && (
           <Shuffler
             players={state.players}
-            matches={state.matches}
             selectedSessionPlayerIds={sessionPlayerIds}
             onToggleSessionPlayer={handleToggleSessionPlayer}
             onSelectAllSessionPlayers={handleSelectAllSessionPlayers}

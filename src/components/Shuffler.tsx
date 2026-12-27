@@ -1,16 +1,5 @@
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import type {
-  Match,
-  Player,
-  ShuffledMatchLineup,
-  ShuffledTeamPair,
-  ShufflerState,
-} from '../types';
-import {
-  computePlayerPlayHistory,
-  evaluateTeamPriorities,
-  getPlayerHistory,
-} from '../utils/courtPriority';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import type { Player, ShuffledMatchLineup, ShuffledTeamPair, ShufflerState } from '../types';
 import { 
   Shuffle, 
   Users, 
@@ -20,15 +9,11 @@ import {
   RefreshCw,
   UserCheck,
   UserPlus,
-  X,
-  Trophy,
-  Flame,
-  RotateCcw,
+  X
 } from 'lucide-react';
 
 interface ShufflerProps {
   players: Player[];
-  matches: Match[];
   selectedSessionPlayerIds: string[];
   onToggleSessionPlayer: (id: string) => void;
   onSelectAllSessionPlayers: () => void;
@@ -78,7 +63,6 @@ function makeMatchupKey(pairKeyA: string, pairKeyB: string): string {
 
 export const Shuffler: React.FC<ShufflerProps> = ({
   players,
-  matches,
   selectedSessionPlayerIds,
   onToggleSessionPlayer,
   onSelectAllSessionPlayers,
@@ -128,232 +112,10 @@ export const Shuffler: React.FC<ShufflerProps> = ({
     setShowQuickAdd(false);
   };
 
-  const { shuffledMatches, restingPlayer, soloTeam, shuffleCount, courtToss } = shufflerState;
+  const { shuffledMatches, restingPlayer, soloTeam, shuffleCount } = shufflerState;
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
-  const [isCoinFlipping, setIsCoinFlipping] = useState<boolean>(false);
-  const [flipKey, setFlipKey] = useState<number>(0);
-  const [selectedTossLabels, setSelectedTossLabels] = useState<string[]>([]);
-  const coinTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    return () => {
-      if (coinTimerRef.current !== null) {
-        window.clearTimeout(coinTimerRef.current);
-      }
-    };
-  }, []);
-
-  const playHistory = useMemo(() => computePlayerPlayHistory(matches), [matches]);
-
-  // All teams generated in the current shuffle (works for 2, 3, 4, 5+ teams)
-  const allShuffledTeams = useMemo(() => {
-    const list: ShuffledTeamPair[] = [];
-    for (const m of shuffledMatches) {
-      list.push(m.teamA, m.teamB);
-    }
-    if (soloTeam) {
-      list.push(soloTeam);
-    }
-    return list.sort((a, b) => a.teamIndex - b.teamIndex);
-  }, [shuffledMatches, soloTeam]);
-
-  // Individual-first priority evaluation based on match history & 2-in-a-row streaks
-  const priorityEval = useMemo(
-    () => evaluateTeamPriorities(allShuffledTeams, matches),
-    [allShuffledTeams, matches]
-  );
-
-  // Active toss result scoped to the current shuffle
-  const activeToss = courtToss?.shuffleCount === shuffleCount ? courtToss : undefined;
-
-  const chosenTeamInfos = useMemo(() => {
-    const picked = [...priorityEval.lockedTeams];
-    const pickedSet = new Set(picked.map((t) => t.team.teamLabel));
-
-    if (activeToss?.selectedTeamLabels?.length) {
-      for (const lbl of activeToss.selectedTeamLabels) {
-        if (picked.length >= 2) break;
-        if (pickedSet.has(lbl)) continue;
-        const found = priorityEval.tiedTeams.find((t) => t.team.teamLabel === lbl);
-        if (found) {
-          picked.push(found);
-          pickedSet.add(lbl);
-        }
-      }
-    }
-    return picked;
-  }, [priorityEval, activeToss]);
-
-  const remainingOpenSlots = Math.max(0, 2 - chosenTeamInfos.length);
-
-  const remainingTiedInfos = useMemo(() => {
-    const chosenSet = new Set(chosenTeamInfos.map((t) => t.team.teamLabel));
-    return priorityEval.tiedTeams.filter((t) => !chosenSet.has(t.team.teamLabel));
-  }, [priorityEval.tiedTeams, chosenTeamInfos]);
-
-  // Which 2 teams are currently assigned to Heads & Tails
-  const tossPair = useMemo(() => {
-    if (remainingOpenSlots > 0 && remainingTiedInfos.length >= 2) {
-      const validCustom = selectedTossLabels
-        .map((lbl) => remainingTiedInfos.find((t) => t.team.teamLabel === lbl))
-        .filter((t): t is NonNullable<typeof t> => Boolean(t));
-
-      if (validCustom.length === 2) {
-        return {
-          mode: 'slot_pick' as const,
-          heads: validCustom[0],
-          tails: validCustom[1],
-        };
-      }
-      return {
-        mode: 'slot_pick' as const,
-        heads: remainingTiedInfos[0],
-        tails: remainingTiedInfos[1],
-      };
-    }
-
-    if (chosenTeamInfos.length === 2) {
-      return {
-        mode: 'serve_first' as const,
-        heads: chosenTeamInfos[0],
-        tails: chosenTeamInfos[1],
-      };
-    }
-
-    return null;
-  }, [remainingOpenSlots, remainingTiedInfos, selectedTossLabels, chosenTeamInfos]);
-
-  const handleToggleTossContender = (teamLabel: string) => {
-    if (isCoinFlipping || remainingTiedInfos.length < 3) return;
-    setSelectedTossLabels((prev) => {
-      const validPrev = prev.filter((lbl) =>
-        remainingTiedInfos.some((t) => t.team.teamLabel === lbl)
-      );
-      if (validPrev.includes(teamLabel)) {
-        return validPrev.filter((lbl) => lbl !== teamLabel);
-      }
-      if (validPrev.length >= 2) {
-        return [validPrev[1], teamLabel];
-      }
-      return [...validPrev, teamLabel];
-    });
-  };
-
-  const handleCoinFlip = () => {
-    if (!tossPair || isCoinFlipping) return;
-    setIsCoinFlipping(true);
-    setFlipKey((k) => k + 1);
-
-    const flipOutcome: 'heads' | 'tails' = secureRandomInt(2) === 0 ? 'heads' : 'tails';
-    const winner = flipOutcome === 'heads' ? tossPair.heads : tossPair.tails;
-
-    if (coinTimerRef.current !== null) {
-      window.clearTimeout(coinTimerRef.current);
-    }
-
-    coinTimerRef.current = window.setTimeout(() => {
-      setIsCoinFlipping(false);
-      onUpdateShufflerState((prev) => {
-        const currentSelected =
-          prev.courtToss?.shuffleCount === prev.shuffleCount
-            ? [...prev.courtToss.selectedTeamLabels]
-            : [];
-
-        const nextSelected =
-          tossPair.mode === 'slot_pick' && !currentSelected.includes(winner.team.teamLabel)
-            ? [...currentSelected, winner.team.teamLabel]
-            : currentSelected;
-
-        // If only 1 tied team remains after filling slot 1 and 1 slot is still open, auto-lock it?
-        // Only if remainingTiedInfos after this winner has length === remainingOpenSlots - 1.
-        if (tossPair.mode === 'slot_pick') {
-          const lockedSet = new Set([
-            ...priorityEval.lockedTeams.map((t) => t.team.teamLabel),
-            ...nextSelected,
-          ]);
-          const leftTied = priorityEval.tiedTeams.filter(
-            (t) => !lockedSet.has(t.team.teamLabel)
-          );
-          const slotsLeft = 2 - lockedSet.size;
-          if (slotsLeft > 0 && leftTied.length === slotsLeft) {
-            for (const lt of leftTied) {
-              nextSelected.push(lt.team.teamLabel);
-            }
-          }
-        }
-
-        return {
-          ...prev,
-          courtToss: {
-            shuffleCount: prev.shuffleCount,
-            selectedTeamLabels: nextSelected,
-            lastFlip: flipOutcome,
-            headsLabel: tossPair.heads.team.teamLabel,
-            tailsLabel: tossPair.tails.team.teamLabel,
-            winnerLabel: winner.team.teamLabel,
-            mode: tossPair.mode,
-            flippedAt: Date.now(),
-          },
-        };
-      });
-      setSelectedTossLabels([]);
-    }, 850);
-  };
-
-  const handleQuickDrawBoth = () => {
-    if (isCoinFlipping || remainingOpenSlots <= 0 || remainingTiedInfos.length < 2) return;
-    setIsCoinFlipping(true);
-    setFlipKey((k) => k + 1);
-
-    const pool = cryptoShuffle(remainingTiedInfos);
-    const drawn = pool.slice(0, remainingOpenSlots);
-    const flipOutcome: 'heads' | 'tails' = secureRandomInt(2) === 0 ? 'heads' : 'tails';
-
-    if (coinTimerRef.current !== null) {
-      window.clearTimeout(coinTimerRef.current);
-    }
-
-    coinTimerRef.current = window.setTimeout(() => {
-      setIsCoinFlipping(false);
-      onUpdateShufflerState((prev) => {
-        const currentSelected =
-          prev.courtToss?.shuffleCount === prev.shuffleCount
-            ? [...prev.courtToss.selectedTeamLabels]
-            : [];
-        const nextSelected = [...currentSelected];
-        for (const d of drawn) {
-          if (!nextSelected.includes(d.team.teamLabel)) {
-            nextSelected.push(d.team.teamLabel);
-          }
-        }
-        return {
-          ...prev,
-          courtToss: {
-            shuffleCount: prev.shuffleCount,
-            selectedTeamLabels: nextSelected,
-            lastFlip: flipOutcome,
-            headsLabel: drawn[0]?.team.teamLabel,
-            tailsLabel: drawn[1]?.team.teamLabel,
-            winnerLabel: drawn.map((d) => d.team.teamLabel).join(' & '),
-            mode: 'slot_pick',
-            flippedAt: Date.now(),
-          },
-        };
-      });
-      setSelectedTossLabels([]);
-    }, 850);
-  };
-
-  const handleResetToss = () => {
-    if (isCoinFlipping) return;
-    setSelectedTossLabels([]);
-    onUpdateShufflerState((prev) => ({
-      ...prev,
-      courtToss: undefined,
-    }));
-  };
-
-  // Core unbiased cryptographic shuffle with anti-repeat partner & history-aware bench rotation
+  // Core unbiased cryptographic shuffle with anti-repeat partner & bench rotation
   const performShuffle = useCallback(() => {
     if (effectivePool.length < 4) {
       onUpdateShufflerState((prev) => ({
@@ -361,20 +123,18 @@ export const Shuffler: React.FC<ShufflerProps> = ({
         shuffledMatches: [],
         restingPlayer: null,
         soloTeam: null,
-        courtToss: undefined,
       }));
       return;
     }
 
     setIsAnimating(true);
-    setSelectedTossLabels([]);
     setTimeout(() => setIsAnimating(false), 300);
 
     onUpdateShufflerState((prev) => {
       const prevPairSet = new Set(prev.lastPairKeys);
       const prevMatchupSet = new Set(prev.lastMatchupKeys);
 
-      // 1. Handle odd player count fairly using bench rotation + individual match history
+      // 1. Handle odd player count cleanly so the same person doesn't sit out repeatedly
       let benchOddPlayer: Player | null = null;
       let poolToPair = [...effectivePool];
       let nextRecentBenchIds = [...prev.recentBenchIds];
@@ -388,22 +148,7 @@ export const Shuffler: React.FC<ShufflerProps> = ({
           eligibleBench = poolToPair.filter((p) => p.id !== lastBenchId);
           if (eligibleBench.length === 0) eligibleBench = poolToPair;
         }
-
-        // Prefer resting players who played 2+ in a row or have the most matches played
-        const scoredBench = eligibleBench.map((p) => {
-          const hist = getPlayerHistory(playHistory.byPlayer, p.id);
-          return {
-            player: p,
-            streakBoost: hist.consecutiveRecent >= 2 ? 1 : 0,
-            matchesPlayed: hist.matchesPlayed,
-          };
-        });
-        const maxStreakBoost = Math.max(...scoredBench.map((s) => s.streakBoost));
-        const streakPool = scoredBench.filter((s) => s.streakBoost === maxStreakBoost);
-        const maxMatches = Math.max(...streakPool.map((s) => s.matchesPlayed));
-        const finalBenchPool = streakPool.filter((s) => s.matchesPlayed === maxMatches);
-
-        benchOddPlayer = finalBenchPool[secureRandomInt(finalBenchPool.length)].player;
+        benchOddPlayer = eligibleBench[secureRandomInt(eligibleBench.length)];
         nextRecentBenchIds.push(benchOddPlayer.id);
         poolToPair = poolToPair.filter((p) => p.id !== benchOddPlayer!.id);
       } else {
@@ -485,10 +230,9 @@ export const Shuffler: React.FC<ShufflerProps> = ({
         lastPairKeys: chosen.pairKeys,
         lastMatchupKeys: chosen.matchupKeys,
         recentBenchIds: nextRecentBenchIds,
-        courtToss: undefined,
       };
     });
-  }, [effectivePool, onUpdateShufflerState, playHistory.byPlayer]);
+  }, [effectivePool, onUpdateShufflerState]);
 
   // Initial shuffle on first visit if none generated yet
   useEffect(() => {
@@ -803,354 +547,6 @@ export const Shuffler: React.FC<ShufflerProps> = ({
               <p className="text-xs text-zinc-300 mt-1 max-w-sm mx-auto">
                 Sitting out this round. Automatically joins the court for the next match rotation!
               </p>
-            </div>
-          )}
-
-          {/* 6. Who Plays First on Court? (Individual Match Priority + 2-in-a-Row Rest + Coin Toss) */}
-          {allShuffledTeams.length >= 2 && (
-            <div className="tide-card border border-amber-400/40 rounded-2xl p-4 shadow-[0_0_24px_rgba(245,158,11,0.14)]">
-              {/* Card Header */}
-              <div className="flex items-start justify-between gap-2 mb-3 pb-2.5 border-b border-[#22222e]">
-                <div>
-                  <h3 className="text-sm font-black text-white flex items-center gap-2 tracking-tight">
-                    <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span>Who Plays First on Court</span>
-                  </h3>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">
-                    Ranked by individual matches played &amp; 2-in-a-row streak from history
-                  </p>
-                </div>
-                <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-mono font-bold border border-amber-500/30">
-                  {allShuffledTeams.length} Teams{restingPlayer ? ' + 1 Odd' : ''}
-                </span>
-              </div>
-
-              {/* Selected Matchup Preview */}
-              <div className="grid grid-cols-2 gap-2.5 relative mb-3.5">
-                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 border border-amber-200 flex items-center justify-center text-[10px] font-black text-black shadow-gold-glow">
-                  VS
-                </div>
-
-                {[0, 1].map((slotIdx) => {
-                  const chosen = chosenTeamInfos[slotIdx];
-                  const isTeamA = slotIdx === 0;
-                  return (
-                    <div
-                      key={slotIdx}
-                      className={`rounded-xl p-3 text-center border transition-all ${
-                        chosen
-                          ? isTeamA
-                            ? 'bg-gradient-to-b from-emerald-950/35 to-[#0d0d12] border-emerald-400/50'
-                            : 'bg-gradient-to-b from-sky-950/35 to-[#0d0d12] border-sky-400/50'
-                          : 'bg-[#0d0d12]/80 border-dashed border-amber-500/45'
-                      }`}
-                    >
-                      {chosen ? (
-                        <>
-                          <div
-                            className={`text-[10px] font-black uppercase tracking-wider mb-1 ${
-                              isTeamA ? 'text-emerald-400' : 'text-sky-400'
-                            }`}
-                          >
-                            🏸 {chosen.team.teamLabel}
-                          </div>
-                          <div className="text-xs font-black text-white leading-snug">
-                            {chosen.team.player1.name} &amp; {chosen.team.player2.name}
-                          </div>
-                          <div className="text-[10px] text-zinc-400 mt-1 font-mono">
-                            ({chosen.p1History.matchesPlayed}M / {chosen.p2History.matchesPlayed}M)
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="text-[10px] font-black uppercase tracking-wider text-amber-400 mb-1">
-                            Court Slot {slotIdx + 1}
-                          </div>
-                          <div className="text-xs font-extrabold text-amber-200">
-                            TBD — Coin Toss
-                          </div>
-                          <div className="text-[10px] text-zinc-500 mt-1">
-                            Flip coin below
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Odd Player Bench Info */}
-              {restingPlayer && (
-                <div className="mb-3 px-3 py-2 rounded-xl bg-orange-500/10 border border-orange-500/25 flex items-center justify-between gap-2 text-[11px]">
-                  <span className="text-orange-200 font-bold truncate">
-                    Odd Bench: <span className="text-white">{restingPlayer.name}</span>
-                  </span>
-                  <span className="shrink-0 font-mono text-orange-300 font-bold">
-                    {getPlayerHistory(playHistory.byPlayer, restingPlayer.id).matchesPlayed}M played
-                    {getPlayerHistory(playHistory.byPlayer, restingPlayer.id).consecutiveRecent >= 2
-                      ? ' • 2-in-row'
-                      : ''}
-                  </span>
-                </div>
-              )}
-
-              {/* Individual Priority Breakdown List (All Teams) */}
-              <div className="space-y-2 mb-4">
-                {priorityEval.allTeams.map((info) => {
-                  const isChosen = chosenTeamInfos.some(
-                    (c) => c.team.teamLabel === info.team.teamLabel
-                  );
-                  const isStillTied =
-                    !isChosen && info.status === 'tied' && remainingOpenSlots > 0;
-                  const isWaiting = !isChosen && !isStillTied;
-                  const isLostToss =
-                    !isChosen && info.status === 'tied' && remainingOpenSlots === 0;
-                  const isSelectedForToss =
-                    isStillTied &&
-                    remainingTiedInfos.length >= 3 &&
-                    tossPair?.mode === 'slot_pick' &&
-                    (tossPair.heads.team.teamLabel === info.team.teamLabel ||
-                      tossPair.tails.team.teamLabel === info.team.teamLabel);
-
-                  return (
-                    <div
-                      key={info.team.teamLabel}
-                      onClick={
-                        isStillTied && remainingTiedInfos.length >= 3
-                          ? () => handleToggleTossContender(info.team.teamLabel)
-                          : undefined
-                      }
-                      className={`rounded-xl p-2.5 border transition-all ${
-                        isChosen
-                          ? 'bg-emerald-500/12 border-emerald-500/45'
-                          : isStillTied
-                            ? isSelectedForToss
-                              ? 'bg-amber-500/18 border-amber-400/75 cursor-pointer'
-                              : 'bg-amber-500/8 border-amber-500/35 hover:border-amber-400/65 cursor-pointer'
-                            : info.played2InRowSamePair || info.bothPlayed2InRow
-                              ? 'bg-rose-950/30 border-rose-500/40'
-                              : 'bg-[#0d0d12]/80 border-[#262634]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="text-xs font-black text-white">
-                            {info.team.teamLabel}
-                          </span>
-                          <span className="text-[10px] text-zinc-200/90 drop-shadow-sm truncate">
-                            {info.played2InRowSamePair
-                              ? 'Played last 2 together'
-                              : info.bothPlayed2InRow
-                                ? 'Both played 2+ in row'
-                                : isLostToss
-                                  ? 'Next in line (after toss)'
-                                  : isChosen &&
-                                      !priorityEval.lockedTeams.some(
-                                        (l) => l.team.teamLabel === info.team.teamLabel
-                                      )
-                                    ? 'Won Coin Toss'
-                                    : info.reason}
-                          </span>
-                        </div>
-
-                        <span
-                          className={`shrink-0 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                            isChosen
-                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                              : isStillTied
-                                ? 'bg-amber-500/20 text-amber-300 border-amber-400/40'
-                                : info.played2InRowSamePair || info.bothPlayed2InRow
-                                  ? 'bg-rose-500/20 text-rose-300 border-rose-400/40'
-                                  : 'bg-zinc-800/80 text-zinc-400 border-zinc-600/40'
-                          }`}
-                        >
-                          {isChosen
-                            ? 'On Court'
-                            : isStillTied
-                              ? isSelectedForToss
-                                ? 'In Toss'
-                                : 'Tied — Toss'
-                              : info.played2InRowSamePair || info.bothPlayed2InRow
-                                ? '2-Row Rest'
-                                : isWaiting
-                                  ? 'Waiting'
-                                  : 'Waiting'}
-                        </span>
-                      </div>
-
-                      {/* Individual Player Chips */}
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {[
-                          { player: info.team.player1, hist: info.p1History },
-                          { player: info.team.player2, hist: info.p2History },
-                        ].map(({ player, hist }) => (
-                          <div
-                            key={player.id}
-                            className="flex items-center justify-between gap-1 bg-[#14141d] border border-[#242433] rounded-lg px-2 py-1 text-[11px]"
-                          >
-                            <span className="font-bold text-zinc-100 truncate">
-                              {player.name}
-                            </span>
-                            <span className="shrink-0 flex items-center gap-1 font-mono text-[10px]">
-                              <span
-                                className={
-                                  hist.matchesPlayed === 0
-                                    ? 'text-emerald-400 font-black'
-                                    : 'text-zinc-300 font-bold'
-                                }
-                              >
-                                {hist.matchesPlayed}M
-                              </span>
-                              {hist.consecutiveRecent >= 2 && (
-                                <span
-                                  className="inline-flex items-center text-rose-400 font-black"
-                                  title={`Played ${hist.consecutiveRecent} matches in a row`}
-                                >
-                                  <Flame className="w-3 h-3" />
-                                  {hist.consecutiveRecent}
-                                </span>
-                              )}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Interactive Coin Toss Section */}
-              <div className="rounded-2xl bg-gradient-to-b from-amber-500/10 to-[#0b0b12] border border-amber-400/35 p-3.5 text-center">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-amber-300">
-                    {tossPair?.mode === 'slot_pick'
-                      ? priorityEval.allZeroMatches
-                        ? '🪙 Opening Match Coin Toss (All 0M)'
-                        : '🪙 Tie-Breaker Coin Toss'
-                      : '🪙 Coin Toss (Serve / First Side)'}
-                  </span>
-                  {activeToss && (
-                    <button
-                      type="button"
-                      onClick={handleResetToss}
-                      disabled={isCoinFlipping}
-                      className="inline-flex items-center gap-1 text-[10px] font-bold text-zinc-400 hover:text-white transition-colors"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      Reset
-                    </button>
-                  )}
-                </div>
-
-                {tossPair && (
-                  <p className="text-[11px] text-zinc-300 mb-3">
-                    {tossPair.mode === 'slot_pick' && remainingTiedInfos.length >= 3 && (
-                      <span className="block text-[10px] text-amber-200/80 mb-1">
-                        Tap any 2 tied teams above to toss head-to-head, or Quick Draw below!
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-1.5 flex-wrap justify-center">
-                      <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold">
-                        HEADS: {tossPair.heads.team.teamLabel}
-                      </span>
-                      <span className="text-zinc-500 font-bold">vs</span>
-                      <span className="px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold">
-                        TAILS: {tossPair.tails.team.teamLabel}
-                      </span>
-                    </span>
-                  </p>
-                )}
-
-                {/* Animated Coin */}
-                <div className="flex flex-col items-center justify-center my-2">
-                  <button
-                    type="button"
-                    onClick={handleCoinFlip}
-                    disabled={!tossPair || isCoinFlipping}
-                    aria-label="Toss Coin"
-                    className="group relative focus:outline-none disabled:cursor-not-allowed"
-                  >
-                    <div
-                      key={flipKey}
-                      className={`w-20 h-20 rounded-full flex flex-col items-center justify-center font-black border-4 shadow-[0_0_25px_rgba(245,158,11,0.45)] transition-transform ${
-                        isCoinFlipping ? 'animate-coin-flip' : 'group-hover:scale-105 group-active:scale-95'
-                      } ${
-                        activeToss?.lastFlip === 'tails' && !isCoinFlipping
-                          ? 'bg-gradient-to-br from-sky-300 via-cyan-500 to-blue-600 border-sky-200 text-slate-950 shadow-[0_0_25px_rgba(56,189,248,0.45)]'
-                          : 'bg-gradient-to-br from-yellow-200 via-amber-400 to-orange-500 border-amber-100 text-amber-950'
-                      }`}
-                    >
-                      <span className="text-xl leading-none">
-                        {isCoinFlipping ? '🪙' : activeToss?.lastFlip === 'tails' ? 'T' : 'H'}
-                      </span>
-                      <span className="text-[10px] tracking-widest uppercase mt-0.5">
-                        {isCoinFlipping
-                          ? 'FLIP!'
-                          : activeToss?.lastFlip
-                            ? activeToss.lastFlip.toUpperCase()
-                            : 'TOSS'}
-                      </span>
-                    </div>
-                  </button>
-                </div>
-
-                {/* Result Banner */}
-                {activeToss?.lastFlip && !isCoinFlipping && (
-                  <div className="mt-2.5 mb-2.5 py-2 px-3 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs font-extrabold text-emerald-200">
-                    {activeToss.mode === 'slot_pick' ? (
-                      activeToss.winnerLabel?.includes('&') ? (
-                        <span>
-                          🎲 Selected:{' '}
-                          <span className="text-white">{activeToss.winnerLabel}</span>{' '}
-                          play on court!
-                        </span>
-                      ) : (
-                        <span>
-                          🪙 {activeToss.lastFlip.toUpperCase()}!{' '}
-                          <span className="text-white">{activeToss.winnerLabel}</span>{' '}
-                          {remainingOpenSlots === 0
-                            ? 'plays on court!'
-                            : 'locked in — toss for next slot!'}
-                        </span>
-                      )
-                    ) : (
-                      <span>
-                        🪙 {activeToss.lastFlip.toUpperCase()}!{' '}
-                        <span className="text-white">{activeToss.winnerLabel}</span> wins the toss (serves / picks side)!
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {/* Action Buttons */}
-                <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
-                  <button
-                    type="button"
-                    onClick={handleCoinFlip}
-                    disabled={!tossPair || isCoinFlipping}
-                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 text-black font-black text-xs hover:brightness-110 active:scale-95 transition-all min-h-[42px] disabled:opacity-50"
-                  >
-                    {isCoinFlipping
-                      ? 'Flipping...'
-                      : tossPair?.mode === 'slot_pick'
-                        ? `Flip: ${tossPair.heads.team.teamLabel} vs ${tossPair.tails.team.teamLabel}`
-                        : activeToss?.lastFlip
-                          ? 'Re-toss Coin 🪙'
-                          : 'Toss Coin 🪙'}
-                  </button>
-
-                  {remainingOpenSlots > 0 && remainingTiedInfos.length >= 3 && (
-                    <button
-                      type="button"
-                      onClick={handleQuickDrawBoth}
-                      disabled={isCoinFlipping}
-                      className="px-3.5 py-2.5 rounded-xl bg-[#1a1a26] hover:bg-[#242436] border border-amber-400/40 text-amber-200 font-bold text-xs active:scale-95 transition-all min-h-[42px] disabled:opacity-50"
-                    >
-                      Quick Toss {remainingOpenSlots === 2 ? 'Both Slots' : 'Remaining'} 🎲
-                    </button>
-                  )}
-                </div>
-              </div>
             </div>
           )}
         </div>
