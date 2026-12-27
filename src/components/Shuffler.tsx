@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import type { Player, ShuffledMatchLineup, ShuffledTeamPair, ShufflerState } from '../types';
+import { QuickTossCard } from './QuickTossCard';
 import { 
   Shuffle, 
   Users, 
@@ -551,6 +552,9 @@ export const Shuffler: React.FC<ShufflerProps> = ({
           )}
         </div>
       )}
+
+      {/* 6. First Match Quick Toss Card (2 / 3 / 4 manual selection) */}
+      <QuickTossCard players={activePlayers} />
     </div>
   );
 };
