@@ -83,6 +83,7 @@ export function App() {
   const pendingLocalSyncRef = useRef<boolean>(false);
   const suppressAutoSeedRef = useRef<boolean>(false);
   const hasSyncedSnapshotRef = useRef<boolean>(false);
+  const hasInitialSyncRef = useRef<boolean>(false);
   const isInitialMountRef = useRef<boolean>(true);
 
   const isConnectedRef = useRef<boolean>(false);
@@ -158,7 +159,7 @@ export function App() {
       isConnectedRef.current = connected;
       setIsFirebaseConnected(connected);
 
-      if (connected && pendingLocalSyncRef.current && hasSyncedSnapshotRef.current) {
+      if (connected && pendingLocalSyncRef.current && hasInitialSyncRef.current) {
         pendingLocalSyncRef.current = false;
         const hash = computeLiveStateHash(
           stateRef.current,
@@ -183,6 +184,7 @@ export function App() {
     if (!database || !isFirebaseConfigured) return;
 
     hasSyncedSnapshotRef.current = false;
+    hasInitialSyncRef.current = false;
     const roomStateRef = ref(database, `rooms/${roomId}/state`);
     const unsubscribe = onValue(
       roomStateRef,
@@ -192,12 +194,14 @@ export function App() {
           if (suppressAutoSeedRef.current) {
             suppressAutoSeedRef.current = false;
             hasSyncedSnapshotRef.current = false;
+            hasInitialSyncRef.current = true;
             return;
           }
 
           // If this room previously had live data, another device called remove() to wipe matches
           if (hasSyncedSnapshotRef.current) {
             hasSyncedSnapshotRef.current = false;
+            hasInitialSyncRef.current = true;
             const wipedState: AppState = {
               ...stateRef.current,
               version: 1,
@@ -222,6 +226,7 @@ export function App() {
           }
 
           // Brand new room on initial load: seed it with current local state
+          hasInitialSyncRef.current = true;
           hasSyncedSnapshotRef.current = true;
           const initialHash = computeLiveStateHash(
             stateRef.current,
@@ -238,6 +243,7 @@ export function App() {
           return;
         }
 
+        hasInitialSyncRef.current = true;
         hasSyncedSnapshotRef.current = true;
         const hydrated = hydrateLivePayload(rawVal);
         if (!hydrated) return;
@@ -295,7 +301,7 @@ export function App() {
       return;
     }
 
-    if (isFirebaseConfigured && !hasSyncedSnapshotRef.current) {
+    if (isFirebaseConfigured && !hasInitialSyncRef.current) {
       // Wait for the initial cloud snapshot before pushing so we never overwrite a live room
       pendingLocalSyncRef.current = true;
       return;
@@ -668,6 +674,7 @@ export function App() {
     const nextRoom = sanitizeRoomId(nextRaw);
     if (nextRoom === roomId) return;
     hasSyncedSnapshotRef.current = false;
+    hasInitialSyncRef.current = false;
     lastSyncedHashRef.current = '';
     pendingLocalSyncRef.current = false;
     saveRoomId(nextRoom);
