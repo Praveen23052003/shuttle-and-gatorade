@@ -212,6 +212,7 @@ export function hydrateLivePayload(raw: unknown): SharedLiveState | null {
   };
 
   const rawShuffler = (obj.shufflerState ?? {}) as Partial<ShufflerState>;
+  const rawToss = rawShuffler.courtToss;
   const hydratedShuffler: ShufflerState = {
     ...INITIAL_SHUFFLER_STATE,
     ...rawShuffler,
@@ -229,6 +230,17 @@ export function hydrateLivePayload(raw: unknown): SharedLiveState | null {
       : [],
     restingPlayer: rawShuffler.restingPlayer ?? null,
     soloTeam: rawShuffler.soloTeam ?? null,
+    courtToss:
+      rawToss && typeof rawToss === 'object'
+        ? {
+            ...rawToss,
+            shuffleCount:
+              typeof rawToss.shuffleCount === 'number' ? rawToss.shuffleCount : 0,
+            selectedTeamLabels: Array.isArray(rawToss.selectedTeamLabels)
+              ? rawToss.selectedTeamLabels
+              : [],
+          }
+        : undefined,
   };
 
   return {

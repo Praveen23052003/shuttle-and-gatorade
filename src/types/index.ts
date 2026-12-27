@@ -170,6 +170,17 @@ export interface ShuffledMatchLineup {
   teamB: ShuffledTeamPair;
 }
 
+export interface CourtTossState {
+  shuffleCount: number;
+  selectedTeamLabels: string[];
+  lastFlip?: 'heads' | 'tails';
+  headsLabel?: string;
+  tailsLabel?: string;
+  winnerLabel?: string;
+  mode?: 'slot_pick' | 'serve_first';
+  flippedAt?: number;
+}
+
 export interface ShufflerState {
   shuffledMatches: ShuffledMatchLineup[];
   restingPlayer: Player | null;
@@ -178,6 +189,7 @@ export interface ShufflerState {
   lastPairKeys: string[];
   lastMatchupKeys: string[];
   recentBenchIds: string[];
+  courtToss?: CourtTossState;
 }
 
 export interface AppState {

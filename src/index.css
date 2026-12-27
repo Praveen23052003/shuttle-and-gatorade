@@ -131,6 +131,29 @@ button, select, input, a {
   animation: trophyBounce 0.75s ease-in-out infinite;
 }
 
+@keyframes coinFlipSpin {
+  0% {
+    transform: rotateY(0deg) scale(1);
+  }
+  25% {
+    transform: rotateY(360deg) scale(1.16) translateY(-6px);
+  }
+  50% {
+    transform: rotateY(720deg) scale(1.22) translateY(-10px);
+  }
+  75% {
+    transform: rotateY(1080deg) scale(1.12) translateY(-4px);
+  }
+  100% {
+    transform: rotateY(1440deg) scale(1) translateY(0);
+  }
+}
+
+.animate-coin-flip {
+  animation: coinFlipSpin 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-style: preserve-3d;
+}
+
 /* Scrolltide Drift-inspired translucent card surfaces that keep video background visible */
 .tide-card {
   background: linear-gradient(
